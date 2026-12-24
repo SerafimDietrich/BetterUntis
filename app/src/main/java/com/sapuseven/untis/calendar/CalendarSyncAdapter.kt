@@ -9,6 +9,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -32,7 +33,7 @@ class CalendarSyncAdapter(
 			context,
 			CalendarSyncEntryPoint::class.java
 		)
-		runBlocking {
+		runBlocking(Dispatchers.IO) {
 			entryPoint.calendarSyncManager().performSync(account, result)
 		}
 	}

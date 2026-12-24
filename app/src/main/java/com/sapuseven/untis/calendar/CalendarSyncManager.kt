@@ -151,11 +151,11 @@ class CalendarSyncManager @Inject constructor(
 		// Build the list of calendars that should exist
 		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData)
 
-		// Reconcile calendars: delete stale ones
+		// Reconcile calendars: delete stale ones (matched by stable calendar key)
 		val existingCalendars = writer.getCalendars(account)
-		val desiredNames = desiredCalendars.map { it.displayName }.toSet()
+		val desiredKeys = desiredCalendars.map { it.key }.toSet()
 		existingCalendars.forEach { existing ->
-			if (existing.name !in desiredNames) {
+			if (existing.calendarKey !in desiredKeys) {
 				writer.deleteCalendar(existing.id)
 			}
 		}
@@ -193,16 +193,17 @@ class CalendarSyncManager @Inject constructor(
 				&& !event.startTime.toLocalDate().isAfter(rangeEnd)
 		}
 
-		val keptEventIds = mutableSetOf<Long>()
+		val keptStableKeys = mutableSetOf<String>()
 		holidayEvents.forEach { event ->
-			writer.upsertEvent(calendarId, event)?.let { keptEventIds.add(it) }
+			keptStableKeys.add(event.stableKey)
+			writer.upsertEvent(calendarId, event)
 		}
 
 		writer.deleteEventsInRange(
 			calendarId,
 			rangeStart.atStartOfDay(),
 			rangeEnd.atStartOfDay().plusDays(1),
-			keptEventIds
+			keptStableKeys
 		)
 	}
 
@@ -276,7 +277,7 @@ class CalendarSyncManager @Inject constructor(
 		account: Account,
 		desired: DesiredCalendar,
 	): CalendarContractWriter.CalendarInfo? {
-		val existing = writer.getCalendars(account).firstOrNull { it.name == desired.displayName }
+		val existing = writer.findCalendarByKey(account, desired.key)
 		if (existing != null) {
 			// Update name/color in case they changed
 			writer.updateCalendar(existing.id, desired.displayName, desired.color)
@@ -326,10 +327,11 @@ class CalendarSyncManager @Inject constructor(
 			calendarKey = desired.key,
 		)
 
-		// Upsert events (in-place update by start/end time within calendar)
-		val keptEventIds = mutableSetOf<Long>()
+		// Upsert events (in-place update by stable key)
+		val keptStableKeys = mutableSetOf<String>()
 		events.forEach { event ->
-			writer.upsertEvent(calendarId, event)?.let { keptEventIds.add(it) }
+			keptStableKeys.add(event.stableKey)
+			writer.upsertEvent(calendarId, event)
 		}
 
 		// Delete events that are no longer in the desired set or out of range
@@ -337,7 +339,7 @@ class CalendarSyncManager @Inject constructor(
 			calendarId,
 			rangeStart.atStartOfDay(),
 			rangeEnd.atStartOfDay().plusDays(1),
-			keptEventIds
+			keptStableKeys
 		)
 	}
 

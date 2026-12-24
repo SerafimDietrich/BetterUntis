@@ -83,3 +83,11 @@
 -dontwarn javax.lang.model.util.Types
 -dontwarn javax.tools.Diagnostic$Kind
 -dontwarn org.slf4j.impl.StaticLoggerBinder
+
+# Calendar sync: sync adapter and authenticator are instantiated by the
+# Android framework via reflection. Keep them from being obfuscated.
+-keep class com.sapuseven.untis.calendar.CalendarSyncAdapter { *; }
+-keep class com.sapuseven.untis.calendar.CalendarSyncAdapterService { *; }
+-keep class com.sapuseven.untis.calendar.CalendarAccountAuthenticator { *; }
+-keep class com.sapuseven.untis.calendar.CalendarAccountAuthenticatorService { *; }
+-keepclassmembers class com.sapuseven.untis.calendar.** { *; }

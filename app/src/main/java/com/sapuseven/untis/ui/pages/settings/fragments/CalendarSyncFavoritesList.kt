@@ -9,6 +9,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,20 @@ fun CalendarSyncFavoritesList(viewModel: SettingsScreenViewModel) {
 	val masterDataRepository = viewModel.masterDataRepository
 
 	val bookmarks = settings.bookmarksList
+
+	// Clean up orphaned calendarSyncFavorites (bookmarks that were removed)
+	LaunchedEffect(bookmarks, settings.calendarSyncFavoritesList) {
+		val bookmarkSet = bookmarks.toSet()
+		val orphaned = settings.calendarSyncFavoritesList.filter { it.element !in bookmarkSet }
+		if (orphaned.isNotEmpty()) {
+			scope.launch {
+				viewModel.userSettingsRepository.updateSettings {
+					orphaned.forEach { removeCalendarSyncFavorites(it) }
+				}
+			}
+		}
+	}
+
 	if (bookmarks.isEmpty()) {
 		Text(
 			text = stringResource(R.string.calendar_sync_no_favorites),
@@ -149,5 +164,15 @@ private fun UserSettings.Builder.updateCalendarSyncFavorite(
 				.setColor(color)
 				.build()
 		)
+	}
+}
+
+/**
+ * Removes a CalendarSyncFavorite entry from the settings builder.
+ */
+private fun UserSettings.Builder.removeCalendarSyncFavorites(favorite: CalendarSyncFavorite) {
+	val index = calendarSyncFavoritesList.indexOfFirst { it.element == favorite.element }
+	if (index >= 0) {
+		removeCalendarSyncFavorites(index)
 	}
 }
