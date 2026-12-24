@@ -158,20 +158,56 @@ class CalendarSyncManager @Inject constructor(
 		desiredCalendars.forEach { desired ->
 			val calendar = ensureCalendar(account, desired)
 			if (calendar != null) {
-				syncCalendarEvents(
-					user, userWithData, mapper,
-					calendar.id, desired, rangeStart, rangeEnd
-				)
+				when (desired.type) {
+					CalendarType.HOLIDAYS -> syncHolidays(
+						user, userWithData, mapper, calendar.id, desired, rangeStart, rangeEnd
+					)
+					CalendarType.PERSONAL, CalendarType.FAVORITE -> syncCalendarEvents(
+						user, userWithData, mapper,
+						calendar.id, desired, rangeStart, rangeEnd
+					)
+				}
 			}
 		}
 	}
 
+	private fun syncHolidays(
+		user: User,
+		userWithData: UserWithData,
+		mapper: CalendarEventMapper,
+		calendarId: Long,
+		desired: DesiredCalendar,
+		rangeStart: LocalDate,
+		rangeEnd: LocalDate,
+	) {
+		val holidayEvents = userWithData.holidays.mapNotNull { holiday ->
+			mapper.mapHolidayToEvent(holiday, user.id, desired.key)
+		}.filter { event ->
+			!event.startTime.toLocalDate().isBefore(rangeStart)
+				&& !event.startTime.toLocalDate().isAfter(rangeEnd)
+		}
+
+		val keptEventIds = mutableSetOf<Long>()
+		holidayEvents.forEach { event ->
+			writer.upsertEvent(calendarId, event)?.let { keptEventIds.add(it) }
+		}
+
+		writer.deleteEventsInRange(
+			calendarId,
+			rangeStart.atStartOfDay(),
+			rangeEnd.atStartOfDay().plusDays(1),
+			keptEventIds
+		)
+	}
+
+	private enum class CalendarType { PERSONAL, FAVORITE, HOLIDAYS }
+
 	private data class DesiredCalendar(
 		val key: String,
-		val element: PeriodElement,
+		val element: PeriodElement?,
 		val displayName: String,
 		val color: Int,
-		val isPersonal: Boolean,
+		val type: CalendarType,
 	)
 
 	private fun buildDesiredCalendars(
@@ -194,7 +230,7 @@ class CalendarSyncManager @Inject constructor(
 				displayName = context.getString(R.string.calendar_sync_calendar_name, elementLongName, profileShortName),
 				color = userSettings.calendarSyncPersonalColor.takeIf { it != 0 }
 					?: resolveDefaultColor(userWithData, personalElement),
-				isPersonal = true,
+				type = CalendarType.PERSONAL,
 			))
 		}
 
@@ -209,10 +245,19 @@ class CalendarSyncManager @Inject constructor(
 					displayName = context.getString(R.string.calendar_sync_calendar_name, elementLongName, profileShortName),
 					color = favorite.color.takeIf { it != 0 }
 						?: resolveDefaultColor(userWithData, element),
-					isPersonal = false,
+					type = CalendarType.FAVORITE,
 				))
 			}
 		}
+
+		// Holidays calendar (always included when feature is enabled)
+		result.add(DesiredCalendar(
+			key = "${user.id}_holidays",
+			element = null,
+			displayName = context.getString(R.string.calendar_sync_holidays_calendar, profileShortName),
+			color = 0xFF4CAF50.toInt(), // Green for holidays
+			type = CalendarType.HOLIDAYS,
+		))
 
 		return result
 	}
@@ -240,12 +285,14 @@ class CalendarSyncManager @Inject constructor(
 		rangeStart: LocalDate,
 		rangeEnd: LocalDate,
 	) {
+		val element = desired.element ?: return
+
 		// Fetch timetable from Untis (or cache)
 		val originalPeriods = try {
 			timetableRepository.timetableSource(user).get(
 				params = TimetableRepository.TimetableParams(
-					elementId = desired.element.id,
-					elementType = desired.element.type,
+					elementId = element.id,
+					elementType = element.type,
 					startDate = rangeStart,
 					endDate = rangeEnd,
 				),
@@ -254,7 +301,7 @@ class CalendarSyncManager @Inject constructor(
 				additionalKey = user.id,
 			).first()
 		} catch (e: Exception) {
-			Log.e(TAG, "Failed to fetch timetable for element ${desired.element.id}", e)
+			Log.e(TAG, "Failed to fetch timetable for element ${element.id}", e)
 			return
 		}
 
@@ -269,22 +316,9 @@ class CalendarSyncManager @Inject constructor(
 			calendarKey = desired.key,
 		)
 
-		// Add holidays as all-day events (only for the personal calendar)
-		val allEvents = if (desired.isPersonal) {
-			val holidayEvents = userWithData.holidays.mapNotNull { holiday ->
-				mapper.mapHolidayToEvent(holiday, user.id, desired.key)
-			}.filter { event ->
-				!event.startTime.toLocalDate().isBefore(rangeStart)
-					&& !event.startTime.toLocalDate().isAfter(rangeEnd)
-			}
-			events + holidayEvents
-		} else {
-			events
-		}
-
 		// Upsert events (in-place update by start/end time within calendar)
 		val keptEventIds = mutableSetOf<Long>()
-		allEvents.forEach { event ->
+		events.forEach { event ->
 			writer.upsertEvent(calendarId, event)?.let { keptEventIds.add(it) }
 		}
 
