@@ -103,7 +103,7 @@ fun TimetableItemDetailsDialog(
 	// contains a set of all students referenced in the periodData
 	var studentData by remember { mutableStateOf<Set<Person>?>(null) }
 
-	val absenceCheckState = rememberAbsenceCheckState(emptySet(), timetableRepository) {
+	val absenceCheckState = rememberAbsenceCheckState(emptySet(), timetableRepository, masterDataRepository.user!!) {
 		periodDataMap[it.ttId] = it
 	}
 
@@ -121,7 +121,7 @@ fun TimetableItemDetailsDialog(
 	LaunchedEffect(Unit) {
 		val periods = periodItems.map { it.originalPeriod }.toSet()
 		Log.d("TimetableItemDetailsDlg", "Fetching period data for ${periods.map { it.id }}")
-		timetableRepository.periodDataSource()
+		timetableRepository.periodDataSource(masterDataRepository.user!!)
 			.get(periods, FromCache.IF_FAILED, additionalKey = masterDataRepository.user)
 			.catch {
 				//error = it
@@ -640,7 +640,7 @@ private fun TimetableItemDetailsDialogPage(
 							loading = true
 
 							scope.launch {
-								timetableRepository.postLessonTopic(id, text)
+								timetableRepository.postLessonTopic(masterDataRepository.user!!, id, text)
 									.onSuccess {
 										if (it) {
 											lessonTopicNew = text

@@ -25,6 +25,7 @@ import com.sapuseven.untis.R
 import com.sapuseven.untis.api.model.untis.Person
 import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.api.model.untis.timetable.PeriodData
+import com.sapuseven.untis.data.database.entities.User
 import com.sapuseven.untis.data.repository.TimetableRepository
 import com.sapuseven.untis.ui.animations.fullscreenDialogAnimationEnter
 import com.sapuseven.untis.ui.animations.fullscreenDialogAnimationExit
@@ -42,6 +43,7 @@ import java.time.format.FormatStyle
 data class AbsenceCheckState(
 	var studentData: Set<Person>,
 	val timetableRepository: TimetableRepository,
+	val user: User,
 	val scope: CoroutineScope,
 	private val onPeriodDataUpdate: (PeriodData) -> Unit
 ) {
@@ -96,19 +98,19 @@ data class AbsenceCheckState(
 		startTime: LocalTime = _period!!.startDateTime.toLocalTime(),
 		endTime: LocalTime = _period!!.endDateTime.toLocalTime()
 	) {
-		timetableRepository.postAbsence(periodId, studentId, startTime, endTime).onSuccess { newAbsences ->
+		timetableRepository.postAbsence(user, periodId, studentId, startTime, endTime).onSuccess { newAbsences ->
 			updatePeriodData(_periodData?.let { it.copy(absences = (it.absences ?: emptyList()).plus(newAbsences)) })
 		}
 	}
 
 	suspend fun deleteAbsence(absenceId: Long) {
-		timetableRepository.deleteAbsence(absenceId).onSuccess {
+		timetableRepository.deleteAbsence(user, absenceId).onSuccess {
 			updatePeriodData(_periodData?.let { it.copy(absences = (it.absences ?: emptyList()).filterNot { it.id == absenceId }) })
 		}
 	}
 
 	suspend fun submitAbsencesChecked() {
-		timetableRepository.postAbsencesChecked(setOf(_period!!.id)).onSuccess {
+		timetableRepository.postAbsencesChecked(user, setOf(_period!!.id)).onSuccess {
 			updatePeriodData(_periodData?.copy(absenceChecked = true))
 		}
 	}
@@ -118,6 +120,7 @@ data class AbsenceCheckState(
 fun rememberAbsenceCheckState(
 	studentData: Set<Person>,
 	timetableRepository: TimetableRepository,
+	user: User,
 	scope: CoroutineScope = rememberCoroutineScope(),
 	onPeriodDataUpdate: (PeriodData) -> Unit
 ): AbsenceCheckState {
@@ -126,6 +129,7 @@ fun rememberAbsenceCheckState(
 		AbsenceCheckState(
 			studentData = studentData,
 			timetableRepository = timetableRepository,
+			user = user,
 			scope = scope,
 			onPeriodDataUpdate = onPeriodDataUpdate
 		)

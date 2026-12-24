@@ -19,17 +19,17 @@ import javax.inject.Named
 
 interface TimetableRepository {
 	fun timetableSource(user: User): CachedSource<TimetableParams, List<Period>>
-	fun periodDataSource(): CachedSource<Set<Period>, PeriodDataResult>
+	fun periodDataSource(user: User): CachedSource<Set<Period>, PeriodDataResult>
 
-	suspend fun postLessonTopic(periodId: Long, lessonTopic: String): Result<Boolean>
+	suspend fun postLessonTopic(user: User, periodId: Long, lessonTopic: String): Result<Boolean>
 
 	suspend fun postAbsence(
-		periodId: Long, studentId: Long, startTime: LocalTime, endTime: LocalTime
+		user: User, periodId: Long, studentId: Long, startTime: LocalTime, endTime: LocalTime
 	): Result<List<StudentAbsence>>
 
-	suspend fun deleteAbsence(absenceId: Long): Result<Boolean>
+	suspend fun deleteAbsence(user: User, absenceId: Long): Result<Boolean>
 
-	suspend fun postAbsencesChecked(periodIds: Set<Long>): Result<Unit>
+	suspend fun postAbsencesChecked(user: User, periodIds: Set<Long>): Result<Unit>
 
 	data class TimetableParams(
 		val elementId: Long,
@@ -40,7 +40,6 @@ interface TimetableRepository {
 }
 
 class UntisTimetableRepository @Inject constructor(
-	private val userRepository: UserRepository,
 	private val api: TimetableApi,
 	@Named("cacheDir") private val cacheDir: File,
 	private val timeProvider: TimeProvider,
@@ -69,8 +68,7 @@ class UntisTimetableRepository @Inject constructor(
 		)
 	}
 
-	override fun periodDataSource(): CachedSource<Set<Period>, PeriodDataResult> {
-		val user = userRepository.currentUser!!
+	override fun periodDataSource(user: User): CachedSource<Set<Period>, PeriodDataResult> {
 		return CachedSource(
 			source = { params ->
 				api.getPeriodData(
@@ -85,8 +83,7 @@ class UntisTimetableRepository @Inject constructor(
 		)
 	}
 
-	override suspend fun postLessonTopic(periodId: Long, lessonTopic: String): Result<Boolean> {
-		val user = userRepository.currentUser!!
+	override suspend fun postLessonTopic(user: User, periodId: Long, lessonTopic: String): Result<Boolean> {
 		return runCatching {
 			api.postLessonTopic(
 				periodId = periodId,
@@ -98,8 +95,7 @@ class UntisTimetableRepository @Inject constructor(
 		}
 	}
 
-	override suspend fun postAbsence(periodId: Long, studentId: Long, startTime: LocalTime, endTime: LocalTime): Result<List<StudentAbsence>> {
-		val user = userRepository.currentUser!!
+	override suspend fun postAbsence(user: User, periodId: Long, studentId: Long, startTime: LocalTime, endTime: LocalTime): Result<List<StudentAbsence>> {
 		return runCatching {
 			api.postAbsence(
 				periodId = periodId,
@@ -113,8 +109,7 @@ class UntisTimetableRepository @Inject constructor(
 		}
 	}
 
-	override suspend fun deleteAbsence(absenceId: Long): Result<Boolean> {
-		val user = userRepository.currentUser!!
+	override suspend fun deleteAbsence(user: User, absenceId: Long): Result<Boolean> {
 		return runCatching {
 			api.deleteAbsence(
 				absenceId = absenceId, apiUrl = user.jsonRpcApiUrl.toString(), user = user.user, key = user.key
@@ -122,8 +117,7 @@ class UntisTimetableRepository @Inject constructor(
 		}
 	}
 
-	override suspend fun postAbsencesChecked(periodIds: Set<Long>): Result<Unit> {
-		val user = userRepository.currentUser!!
+	override suspend fun postAbsencesChecked(user: User, periodIds: Set<Long>): Result<Unit> {
 		return runCatching {
 			api.postAbsencesChecked(
 				periodIds = periodIds, apiUrl = user.jsonRpcApiUrl.toString(), user = user.user, key = user.key
