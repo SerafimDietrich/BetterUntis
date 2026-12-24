@@ -111,7 +111,7 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 		ListPreference(
 			title = { Text(stringResource(R.string.calendar_sync_interval)) },
 			enabledCondition = { it.calendarSyncEnabled },
-			entries = stringArrayResource(id = R.array.calendar_sync_interval_labels),
+			entries = stringArrayResource(id = R.array.calendar_sync_interval_values),
 			entryLabels = stringArrayResource(id = R.array.calendar_sync_interval_labels),
 			settingsRepository = viewModel.userSettingsRepository,
 			value = { it.calendarSyncInterval.number.toString() },
@@ -124,7 +124,7 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 		ListPreference(
 			title = { Text(stringResource(R.string.calendar_sync_time_range)) },
 			enabledCondition = { it.calendarSyncEnabled },
-			entries = stringArrayResource(id = R.array.calendar_sync_time_range_labels),
+			entries = stringArrayResource(id = R.array.calendar_sync_time_range_values),
 			entryLabels = stringArrayResource(id = R.array.calendar_sync_time_range_labels),
 			settingsRepository = viewModel.userSettingsRepository,
 			value = { it.calendarSyncTimeRange.number.toString() },
