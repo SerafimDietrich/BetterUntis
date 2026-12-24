@@ -234,16 +234,20 @@ class CalendarSyncManager @Inject constructor(
 			))
 		}
 
-		// Favorite timetables (only those enabled)
-		userSettings.calendarSyncFavoritesList.forEach { favorite ->
-			if (favorite.enabled) {
-				val element = favorite.element.toPeriodElement() ?: return@forEach
+		// Favorite timetables: iterate bookmarks, look up config from calendarSyncFavorites
+		// Defaults to enabled=true if no config entry exists
+		val favoriteConfigs = userSettings.calendarSyncFavoritesList.associateBy { it.element }
+		userSettings.bookmarksList.forEach { bookmark ->
+			val element = bookmark.toPeriodElement() ?: return@forEach
+			val config = favoriteConfigs[bookmark]
+			val enabled = config?.enabled ?: true
+			if (enabled) {
 				val elementLongName = resolveElementLongName(userWithData, element)
 				result.add(DesiredCalendar(
 					key = CalendarEventMapper.buildCalendarKey(user.id, element.id, element.type),
 					element = element,
 					displayName = context.getString(R.string.calendar_sync_calendar_name, elementLongName, profileShortName),
-					color = favorite.color.takeIf { it != 0 }
+					color = config?.color?.takeIf { it != 0 }
 						?: resolveDefaultColor(userWithData, element),
 					type = CalendarType.FAVORITE,
 				))

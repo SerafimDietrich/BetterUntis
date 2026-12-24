@@ -75,8 +75,6 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 	}
 
 	PreferenceGroup(stringResource(id = R.string.calendar_sync_favorites)) {
-		// Favorite timetables management (per-favorite toggle + color picker)
-		// is a follow-up improvement. The sync manager already respects the
-		// calendarSyncFavorites settings when present.
+		CalendarSyncFavoritesList(viewModel)
 	}
 }

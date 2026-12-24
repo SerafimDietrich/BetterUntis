@@ -454,4 +454,5 @@
     <string name="calendar_sync_notification_text">Calendar sync for %1$s failed. Will retry automatically.</string>
     <string name="calendar_sync_calendar_name">%1$s (%2$s)</string>
     <string name="calendar_sync_holidays_calendar">Holidays (%1$s)</string>
+    <string name="calendar_sync_no_favorites">No favorite timetables. Add favorites in the Timetable drawer.</string>
 </resources>
