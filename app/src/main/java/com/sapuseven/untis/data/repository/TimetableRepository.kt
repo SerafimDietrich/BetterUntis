@@ -6,6 +6,7 @@ import com.sapuseven.untis.api.model.untis.absence.StudentAbsence
 import com.sapuseven.untis.api.model.untis.enumeration.ElementType
 import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.data.cache.DiskCache
+import com.sapuseven.untis.data.database.entities.User
 import com.sapuseven.untis.data.database.entities.UserDao
 import crocodile8.universal_cache.CachedSource
 import crocodile8.universal_cache.time.TimeProvider
@@ -18,6 +19,7 @@ import javax.inject.Named
 
 interface TimetableRepository {
 	fun timetableSource(): CachedSource<TimetableParams, List<Period>>
+	fun timetableSourceForUser(user: User): CachedSource<TimetableParams, List<Period>>
 	fun periodDataSource(): CachedSource<Set<Period>, PeriodDataResult>
 
 	suspend fun postLessonTopic(periodId: Long, lessonTopic: String): Result<Boolean>
@@ -45,8 +47,10 @@ class UntisTimetableRepository @Inject constructor(
 	private val timeProvider: TimeProvider,
 	private val userDao: UserDao,
 ) : TimetableRepository {
-	override fun timetableSource(): CachedSource<TimetableRepository.TimetableParams, List<Period>> {
-		val user = userRepository.currentUser!!
+	override fun timetableSource(): CachedSource<TimetableRepository.TimetableParams, List<Period>> =
+		timetableSourceForUser(userRepository.currentUser!!)
+
+	override fun timetableSourceForUser(user: User): CachedSource<TimetableRepository.TimetableParams, List<Period>> {
 		return CachedSource(
 			source = { params ->
 				val timetableResponse = api.getTimetable(
