@@ -292,6 +292,19 @@ class CalendarSyncManager @Inject constructor(
 	}
 
 	/**
+	 * Immediately syncs a single profile. Called after in-app timetable updates
+	 * to push changes to the calendar provider without waiting for the periodic sync.
+	 */
+	suspend fun syncProfileNow(userId: Long) {
+		val userWithData = userDao.getByIdWithData(userId) ?: return
+		val userSettings = userSettingsRepository.getSettings(userId).first()
+		if (!userSettings.calendarSyncEnabled) return
+
+		val account = ensureAccountForProfile(userWithData.user)
+		syncProfile(userWithData.user, userWithData, userSettings, account)
+	}
+
+	/**
 	 * Ensures an Android account exists for the given profile.
 	 * Called when the user enables calendar sync for a profile.
 	 */
@@ -307,6 +320,30 @@ class CalendarSyncManager @Inject constructor(
 	fun deleteAccountForProfile(profileId: Long) {
 		writer.getAllAccounts().firstOrNull { writer.getProfileId(it) == profileId }?.let {
 			writer.deleteAccount(it)
+		}
+	}
+
+	/**
+	 * Called when calendar sync settings change for a profile.
+	 * Creates/removes the account, reschedules periodic sync, and triggers an immediate sync.
+	 */
+	suspend fun onSettingsChanged(userId: Long) {
+		val userWithData = userDao.getByIdWithData(userId) ?: return
+		val userSettings = userSettingsRepository.getSettings(userId).first()
+
+		if (userSettings.calendarSyncEnabled) {
+			val account = ensureAccountForProfile(userWithData.user)
+			val intervalMinutes = when (userSettings.calendarSyncInterval) {
+				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_15 -> 15
+				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_30 -> 30
+				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_60 -> 60
+				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_240 -> 240
+				else -> 60
+			}
+			schedulePeriodicSync(account, intervalMinutes)
+			syncProfileNow(userId)
+		} else {
+			deleteAccountForProfile(userId)
 		}
 	}
 
