@@ -1,22 +1,326 @@
 package com.sapuseven.untis.calendar
 
 import android.accounts.Account
+import android.content.Context
 import android.content.SyncResult
+import android.util.Log
+import com.sapuseven.untis.R
+import com.sapuseven.untis.api.model.untis.enumeration.ElementType
+import com.sapuseven.untis.api.model.untis.timetable.PeriodElement
+import com.sapuseven.untis.data.database.entities.User
+import com.sapuseven.untis.data.database.entities.UserDao
+import com.sapuseven.untis.data.database.entities.UserWithData
+import com.sapuseven.untis.data.repository.TimetableRepository
+import com.sapuseven.untis.data.repository.UserSettingsRepository
+import com.sapuseven.untis.data.settings.model.CalendarSyncTimeRange
+import com.sapuseven.untis.data.settings.model.UserSettings
+import com.sapuseven.untis.mappers.PeriodMerger
+import com.sapuseven.untis.ui.preferences.toPeriodElement
+import crocodile8.universal_cache.FromCache
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Orchestrates calendar synchronization:
- * - Creates/updates Android accounts and calendars
- * - Fetches timetable data from Untis (reusing existing repositories)
- * - Maps periods to calendar events
- * - Writes events to the calendar provider (idempotent upserts)
- * - Reconciles stale data
+ * Orchestrates calendar synchronization for all BetterUntis profiles.
+ *
+ * Sync flow per profile:
+ * 1. Ensure Android account exists
+ * 2. Ensure calendars exist (personal timetable + enabled favorites)
+ * 3. Fetch timetable data from Untis (reusing existing repository)
+ * 4. Map periods to calendar events
+ * 5. Upsert events (in-place updates by stable key)
+ * 6. Reconcile: delete stale calendars and events
  */
 @Singleton
-class CalendarSyncManager @Inject constructor() {
+class CalendarSyncManager @Inject constructor(
+	@ApplicationContext private val context: Context,
+	private val userDao: UserDao,
+	private val userSettingsRepository: UserSettingsRepository,
+	private val timetableRepository: TimetableRepository,
+) {
+	private val writer = CalendarContractWriter(context)
 
-	fun performSync(account: Account, result: SyncResult) {
-		// TODO: Implement full sync logic
+	companion object {
+		private const val TAG = "CalendarSyncManager"
+	}
+
+	/**
+	 * Entry point called by [CalendarSyncAdapter]. Syncs a single account (profile).
+	 */
+	suspend fun performSync(account: Account, result: SyncResult) {
+		try {
+			val profileId = writer.getProfileId(account) ?: run {
+				Log.w(TAG, "Account ${account.name} has no profileId, skipping")
+				return
+			}
+
+			val userWithData = userDao.getByIdWithData(profileId) ?: run {
+				Log.w(TAG, "Profile $profileId not found, deleting account")
+				writer.deleteAccount(account)
+				return
+			}
+
+			val userSettings = userSettingsRepository.getSettings(profileId).first()
+
+			if (!userSettings.calendarSyncEnabled) {
+				Log.d(TAG, "Calendar sync disabled for profile $profileId, deleting account")
+				writer.deleteAccount(account)
+				return
+			}
+
+			syncProfile(userWithData.user, userWithData, userSettings, account)
+			result.stats.numUpdates = 1
+		} catch (e: Exception) {
+			Log.e(TAG, "Sync failed for account ${account.name}", e)
+			result.stats.numIoExceptions = 1
+		}
+	}
+
+	/**
+	 * Full sync of a single profile: ensure accounts/calendars, fetch data, write events, reconcile.
+	 */
+	private suspend fun syncProfile(
+		user: User,
+		userWithData: UserWithData,
+		userSettings: UserSettings,
+		account: Account,
+	) {
+		val masterDataRepo = UserMasterDataRepositoryAdapter(userWithData)
+		val mapper = CalendarEventMapper(context, masterDataRepo)
+
+		// Determine the time range for this sync
+		val (rangeStart, rangeEnd) = computeTimeRange(userSettings, userWithData)
+
+		// Build the list of calendars that should exist
+		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData)
+
+		// Reconcile calendars: delete stale ones
+		val existingCalendars = writer.getCalendars(account)
+		val desiredNames = desiredCalendars.map { it.displayName }.toSet()
+		existingCalendars.forEach { existing ->
+			if (existing.name !in desiredNames) {
+				writer.deleteCalendar(existing.id)
+			}
+		}
+
+		// For each desired calendar, ensure it exists and sync its events
+		desiredCalendars.forEach { desired ->
+			val calendar = ensureCalendar(account, desired)
+			if (calendar != null) {
+				syncCalendarEvents(
+					user, userWithData, mapper,
+					calendar.id, desired, rangeStart, rangeEnd
+				)
+			}
+		}
+	}
+
+	private data class DesiredCalendar(
+		val key: String,
+		val element: PeriodElement,
+		val displayName: String,
+		val color: Int,
+		val isPersonal: Boolean,
+	)
+
+	private fun buildDesiredCalendars(
+		user: User,
+		userSettings: UserSettings,
+		userWithData: UserWithData,
+	): List<DesiredCalendar> {
+		val result = mutableListOf<DesiredCalendar>()
+		val profileShortName = user.getDisplayedName(context)
+
+		// Personal timetable (always included when feature is enabled)
+		val personalElement = userSettings.timetablePersonalTimetable?.toPeriodElement()
+			?: user.userData.getPeriodElement()
+
+		if (personalElement != null) {
+			val elementLongName = resolveElementLongName(userWithData, personalElement)
+			result.add(DesiredCalendar(
+				key = CalendarEventMapper.buildCalendarKey(user.id, personalElement.id, personalElement.type),
+				element = personalElement,
+				displayName = context.getString(R.string.calendar_sync_calendar_name, elementLongName, profileShortName),
+				color = userSettings.calendarSyncPersonalColor.takeIf { it != 0 }
+					?: resolveDefaultColor(userWithData, personalElement),
+				isPersonal = true,
+			))
+		}
+
+		// Favorite timetables (only those enabled)
+		userSettings.calendarSyncFavoritesList.forEach { favorite ->
+			if (favorite.enabled) {
+				val element = favorite.element.toPeriodElement() ?: return@forEach
+				val elementLongName = resolveElementLongName(userWithData, element)
+				result.add(DesiredCalendar(
+					key = CalendarEventMapper.buildCalendarKey(user.id, element.id, element.type),
+					element = element,
+					displayName = context.getString(R.string.calendar_sync_calendar_name, elementLongName, profileShortName),
+					color = favorite.color.takeIf { it != 0 }
+						?: resolveDefaultColor(userWithData, element),
+					isPersonal = false,
+				))
+			}
+		}
+
+		return result
+	}
+
+	private fun ensureCalendar(
+		account: Account,
+		desired: DesiredCalendar,
+	): CalendarContractWriter.CalendarInfo? {
+		val existing = writer.getCalendars(account).firstOrNull { it.name == desired.displayName }
+		if (existing != null) {
+			// Update name/color in case they changed
+			writer.updateCalendar(existing.id, desired.displayName, desired.color)
+			return existing
+		}
+		val id = writer.createCalendar(account, desired.displayName, desired.color, desired.key)
+		return id?.let { writer.getCalendars(account).firstOrNull { cal -> cal.id == it } }
+	}
+
+	private suspend fun syncCalendarEvents(
+		user: User,
+		userWithData: UserWithData,
+		mapper: CalendarEventMapper,
+		calendarId: Long,
+		desired: DesiredCalendar,
+		rangeStart: LocalDate,
+		rangeEnd: LocalDate,
+	) {
+		// Fetch timetable from Untis (or cache)
+		val originalPeriods = try {
+			timetableRepository.timetableSourceForUser(user).get(
+				params = TimetableRepository.TimetableParams(
+					elementId = desired.element.id,
+					elementType = desired.element.type,
+					startDate = rangeStart,
+					endDate = rangeEnd,
+				),
+				fromCache = FromCache.IF_EXPIRED,
+				maxAge = 60 * 60 * 1000,
+				additionalKey = user.id,
+			).first()
+		} catch (e: Exception) {
+			Log.e(TAG, "Failed to fetch timetable for element ${desired.element.id}", e)
+			return
+		}
+
+		// Merge periods using the same logic as the timetable view
+		val mergedPeriods = PeriodMerger.mergePeriods(originalPeriods, user.timeGrid.days)
+
+		// Map to calendar events
+		val events = mapper.mapPeriodsToEvents(
+			mergedPeriods = mergedPeriods,
+			originalPeriods = originalPeriods,
+			profileId = user.id,
+			calendarKey = desired.key,
+		)
+
+		// Add holidays as all-day events (only for the personal calendar)
+		val allEvents = if (desired.isPersonal) {
+			val holidayEvents = userWithData.holidays.mapNotNull { holiday ->
+				mapper.mapHolidayToEvent(holiday, user.id, desired.key)
+			}.filter { event ->
+				!event.startTime.toLocalDate().isBefore(rangeStart)
+					&& !event.startTime.toLocalDate().isAfter(rangeEnd)
+			}
+			events + holidayEvents
+		} else {
+			events
+		}
+
+		// Upsert events (in-place update by start/end time within calendar)
+		val keptEventIds = mutableSetOf<Long>()
+		allEvents.forEach { event ->
+			writer.upsertEvent(calendarId, event)?.let { keptEventIds.add(it) }
+		}
+
+		// Delete events that are no longer in the desired set or out of range
+		writer.deleteEventsInRange(
+			calendarId,
+			rangeStart.atStartOfDay(),
+			rangeEnd.atStartOfDay().plusDays(1),
+			keptEventIds
+		)
+	}
+
+	private fun computeTimeRange(
+		userSettings: UserSettings,
+		userWithData: UserWithData,
+	): Pair<LocalDate, LocalDate> {
+		val today = LocalDate.now()
+		return when (userSettings.calendarSyncTimeRange) {
+			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_1_WEEK -> today to today.plusWeeks(1)
+			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_2_WEEKS -> today to today.plusWeeks(2)
+			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_4_WEEKS -> today to today.plusWeeks(4)
+			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_8_WEEKS -> today to today.plusWeeks(8)
+			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_SCHOOL_YEAR -> {
+				val currentSchoolYear = userWithData.schoolYears
+					.filter { !today.isBefore(it.startDate) && !today.isAfter(it.endDate) }
+					.maxByOrNull { it.startDate }
+				if (currentSchoolYear != null) {
+					currentSchoolYear.startDate to currentSchoolYear.endDate
+				} else {
+					today.withDayOfYear(1) to today.withDayOfYear(1).plusYears(1).minusDays(1)
+				}
+			}
+			else -> today to today.plusWeeks(4)
+		}
+	}
+
+	private fun resolveElementLongName(userWithData: UserWithData, element: PeriodElement): String {
+		return when (element.type) {
+			ElementType.CLASS -> userWithData.klassen.find { it.id == element.id }?.longName
+			ElementType.TEACHER -> userWithData.teachers.find { it.id == element.id }?.let { "${it.firstName} ${it.lastName}" }
+			ElementType.SUBJECT -> userWithData.subjects.find { it.id == element.id }?.longName
+			ElementType.ROOM -> userWithData.rooms.find { it.id == element.id }?.longName
+			else -> null
+		} ?: element.id.toString()
+	}
+
+	private fun resolveDefaultColor(userWithData: UserWithData, element: PeriodElement): Int {
+		return when (element.type) {
+			ElementType.SUBJECT -> userWithData.subjects.find { it.id == element.id }?.backColor
+				?.removePrefix("#")?.toLongOrNull(16)?.toInt()
+			else -> null
+		} ?: 0xFF2196F3.toInt() // Default blue
+	}
+
+	/**
+	 * Ensures an Android account exists for the given profile.
+	 * Called when the user enables calendar sync for a profile.
+	 */
+	suspend fun ensureAccountForProfile(user: User): Account {
+		val existing = writer.getAllAccounts().firstOrNull { writer.getProfileId(it) == user.id }
+		return existing ?: writer.createAccount(user.id, user.getDisplayedName(context))
+	}
+
+	/**
+	 * Deletes the Android account and all its calendars/events for a profile.
+	 * Called when the user disables calendar sync or deletes the profile.
+	 */
+	fun deleteAccountForProfile(profileId: Long) {
+		writer.getAllAccounts().firstOrNull { writer.getProfileId(it) == profileId }?.let {
+			writer.deleteAccount(it)
+		}
+	}
+
+	/**
+	 * Schedules periodic sync for an account based on the user's interval setting.
+	 */
+	fun schedulePeriodicSync(account: Account, intervalMinutes: Int) {
+		val intervalMillis = intervalMinutes * 60 * 1000L
+		android.content.ContentResolver.setSyncAutomatically(account, CalendarContractWriter.AUTHORITY, true)
+		android.content.ContentResolver.addPeriodicSync(
+			account,
+			CalendarContractWriter.AUTHORITY,
+			android.os.Bundle(),
+			intervalMillis
+		)
 	}
 }
