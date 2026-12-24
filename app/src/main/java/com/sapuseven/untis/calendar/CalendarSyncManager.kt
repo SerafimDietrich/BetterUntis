@@ -62,6 +62,12 @@ class CalendarSyncManager @Inject constructor(
 	 * Entry point called by [CalendarSyncAdapter]. Syncs a single account (profile).
 	 */
 	suspend fun performSync(account: Account, result: SyncResult) {
+		if (!CalendarPermissions.hasPermissions(context)) {
+			Log.w(TAG, "Calendar permissions not granted, skipping sync")
+			result.stats.numSkippedEntries = 1
+			return
+		}
+
 		val profileId = writer.getProfileId(account) ?: run {
 			Log.w(TAG, "Account ${account.name} has no profileId, skipping")
 			return
@@ -382,6 +388,11 @@ class CalendarSyncManager @Inject constructor(
 	 * to push changes to the calendar provider without waiting for the periodic sync.
 	 */
 	suspend fun syncProfileNow(userId: Long) {
+		if (!CalendarPermissions.hasPermissions(context)) {
+			Log.w(TAG, "Calendar permissions not granted, skipping immediate sync")
+			return
+		}
+
 		val userWithData = userDao.getByIdWithData(userId) ?: return
 		val userSettings = userSettingsRepository.getSettings(userId).first()
 		if (!userSettings.calendarSyncEnabled) return
