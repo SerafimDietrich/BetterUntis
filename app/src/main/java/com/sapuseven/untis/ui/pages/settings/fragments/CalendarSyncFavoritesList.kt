@@ -2,7 +2,7 @@ package com.sapuseven.untis.ui.pages.settings.fragments
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -17,17 +17,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import ElementItem
 import com.sapuseven.untis.R
-import com.sapuseven.untis.api.model.untis.enumeration.ElementType
 import com.sapuseven.untis.api.model.untis.timetable.PeriodElement
 import com.sapuseven.untis.data.settings.model.CalendarSyncFavorite
 import com.sapuseven.untis.data.settings.model.TimetableElement
 import com.sapuseven.untis.data.settings.model.UserSettings
-import com.sapuseven.untis.ui.common.ElementItem
 import com.sapuseven.untis.ui.pages.settings.SettingsScreenViewModel
 import com.sapuseven.untis.ui.preferences.toPeriodElement
 import kotlinx.coroutines.launch
