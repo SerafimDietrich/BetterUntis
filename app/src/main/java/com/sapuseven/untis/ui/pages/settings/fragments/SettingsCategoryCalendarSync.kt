@@ -13,7 +13,6 @@ import com.sapuseven.untis.R
 import com.sapuseven.untis.data.settings.model.CalendarSyncInterval
 import com.sapuseven.untis.data.settings.model.CalendarSyncTimeRange
 import com.sapuseven.untis.ui.pages.settings.SettingsScreenViewModel
-import com.sapuseven.untis.ui.preferences.ElementPickerPreference
 
 @Composable
 fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
@@ -28,7 +27,10 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 		},
 		settingsRepository = viewModel.userSettingsRepository,
 		value = { it.calendarSyncEnabled },
-		onValueChange = { calendarSyncEnabled = it }
+		onValueChange = {
+			calendarSyncEnabled = it
+			viewModel.onCalendarSyncSettingsChanged()
+		}
 	)
 
 	PreferenceGroup(stringResource(id = R.string.calendar_sync_category)) {
@@ -37,7 +39,10 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 			enabledCondition = { it.calendarSyncEnabled },
 			settingsRepository = viewModel.userSettingsRepository,
 			value = { it.calendarSyncPersonalColor },
-			onValueChange = { calendarSyncPersonalColor = it ?: 0 },
+			onValueChange = {
+				calendarSyncPersonalColor = it ?: 0
+				viewModel.onCalendarSyncSettingsChanged()
+			},
 			defaultColorLabel = stringResource(R.string.preferences_default_color)
 		)
 
@@ -48,7 +53,10 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 			entryLabels = stringArrayResource(id = R.array.calendar_sync_interval_labels),
 			settingsRepository = viewModel.userSettingsRepository,
 			value = { it.calendarSyncInterval.number.toString() },
-			onValueChange = { calendarSyncInterval = CalendarSyncInterval.forNumber(it.toInt()) }
+			onValueChange = {
+				calendarSyncInterval = CalendarSyncInterval.forNumber(it.toInt())
+				viewModel.onCalendarSyncSettingsChanged()
+			}
 		)
 
 		ListPreference(
@@ -58,14 +66,16 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 			entryLabels = stringArrayResource(id = R.array.calendar_sync_time_range_labels),
 			settingsRepository = viewModel.userSettingsRepository,
 			value = { it.calendarSyncTimeRange.number.toString() },
-			onValueChange = { calendarSyncTimeRange = CalendarSyncTimeRange.forNumber(it.toInt()) }
+			onValueChange = {
+				calendarSyncTimeRange = CalendarSyncTimeRange.forNumber(it.toInt())
+				viewModel.onCalendarSyncSettingsChanged()
+			}
 		)
 	}
 
 	PreferenceGroup(stringResource(id = R.string.calendar_sync_favorites)) {
-		// Favorite timetables are managed here. Each favorite gets a toggle + color picker.
-		// The list is populated from the user's calendarSyncFavorites settings.
-		// TODO: Dynamically list favorites from bookmarks and allow adding/removing
-		// For now, this is a placeholder group that will be populated in a future commit.
+		// Favorite timetables management (per-favorite toggle + color picker)
+		// is a follow-up improvement. The sync manager already respects the
+		// calendarSyncFavorites settings when present.
 	}
 }

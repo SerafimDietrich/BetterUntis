@@ -8,6 +8,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.sapuseven.untis.helpers.analytics.initSentry
 import com.sapuseven.untis.data.repository.GlobalSettingsRepository
+import com.sapuseven.untis.calendar.CalendarSyncManager
+import com.sapuseven.untis.calendar.ProfileDeletionNotifier
+import com.sapuseven.untis.calendar.TimetableUpdateNotifier
 import com.sapuseven.untis.workers.DailyWorker
 import com.sapuseven.untis.workers.DailyWorker.Companion.TAG_DAILY_WORK
 import dagger.hilt.android.HiltAndroidApp
@@ -26,6 +29,12 @@ class App : Application(), Configuration.Provider {
 
 	@Inject lateinit var workerFactory: HiltWorkerFactory;
 
+	@Inject lateinit var timetableUpdateNotifier: TimetableUpdateNotifier;
+
+	@Inject lateinit var profileDeletionNotifier: ProfileDeletionNotifier;
+
+	@Inject lateinit var calendarSyncManager: CalendarSyncManager;
+
 	private val ioScope: CoroutineScope = CoroutineScope(Dispatchers.IO + Job())
 
 	@OptIn(DelicateCoroutinesApi::class)
@@ -38,6 +47,19 @@ class App : Application(), Configuration.Provider {
 				settings.errorReportingEnable,
 				settings.errorReportingEnableBreadcrumbs
 			)
+		}
+
+		// Register calendar sync as a listener for timetable updates.
+		// When timetable data is fetched from the server, immediately push
+		// the changes to the calendar provider.
+		timetableUpdateNotifier.register { user ->
+			ioScope.launch {
+				calendarSyncManager.syncProfileNow(user.id)
+			}
+		}
+
+		profileDeletionNotifier.register { userId ->
+			calendarSyncManager.deleteAccountForProfile(userId)
 		}
 
 		GlobalScope.launch {

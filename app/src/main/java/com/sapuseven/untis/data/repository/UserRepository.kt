@@ -19,6 +19,7 @@ import javax.inject.Singleton
 class UserRepository @Inject constructor(
 	private val userDao: UserDao,
 	private val settingsDataStore: DataStore<Settings>,
+	private val profileDeletionNotifier: com.sapuseven.untis.calendar.ProfileDeletionNotifier,
 ) {
 	private val _userState = MutableStateFlow<UserState>(UserState.Loading)
 	val userState: StateFlow<UserState> = _userState
@@ -65,6 +66,7 @@ class UserRepository @Inject constructor(
 	}
 
 	suspend fun deleteUser(user: User) {
+		profileDeletionNotifier.notify(user.id)
 		userDao.delete(user)
 
 		val remainingUsers = userDao.getAllAsync()

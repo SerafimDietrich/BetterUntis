@@ -46,6 +46,7 @@ class UntisTimetableRepository @Inject constructor(
 	@Named("cacheDir") private val cacheDir: File,
 	private val timeProvider: TimeProvider,
 	private val userDao: UserDao,
+	private val timetableUpdateNotifier: com.sapuseven.untis.calendar.TimetableUpdateNotifier,
 ) : TimetableRepository {
 	override fun timetableSource(): CachedSource<TimetableRepository.TimetableParams, List<Period>> =
 		timetableSourceForUser(userRepository.currentUser!!)
@@ -64,6 +65,7 @@ class UntisTimetableRepository @Inject constructor(
 					key = user.key
 				)
 				userDao.upsertMasterData(user.id, timetableResponse.masterData)
+				timetableUpdateNotifier.notify(user)
 				return@CachedSource timetableResponse.timetable.periods
 			},
 			cache = DiskCache(File(cacheDir, "timetable"), serializer()),
