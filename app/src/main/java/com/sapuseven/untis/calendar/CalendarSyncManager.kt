@@ -142,20 +142,25 @@ class CalendarSyncManager @Inject constructor(
 		userSettings: UserSettings,
 		account: Account,
 	) {
+		Log.d(TAG, "syncProfile: user=${user.id} account=${account.name}")
 		val nameResolver = UserWithDataNameResolver(userWithData)
 		val mapper = CalendarEventMapper(context, nameResolver)
 
 		// Determine the time range for this sync
 		val (rangeStart, rangeEnd) = computeTimeRange(userSettings, userWithData)
+		Log.d(TAG, "syncProfile: range=$rangeStart to $rangeEnd")
 
 		// Build the list of calendars that should exist
 		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData)
+		Log.d(TAG, "syncProfile: desired calendars=${desiredCalendars.map { "${it.displayName}(${it.key})" }}")
 
 		// Reconcile calendars: delete stale ones (matched by stable calendar key)
 		val existingCalendars = writer.getCalendars(account)
+		Log.d(TAG, "syncProfile: existing calendars=${existingCalendars.map { "${it.name}[key=${it.calendarKey}]" }}")
 		val desiredKeys = desiredCalendars.map { it.key }.toSet()
 		existingCalendars.forEach { existing ->
 			if (existing.calendarKey !in desiredKeys) {
+				Log.d(TAG, "syncProfile: deleting stale calendar ${existing.name} (key=${existing.calendarKey})")
 				writer.deleteCalendar(existing.id)
 			}
 		}
@@ -277,13 +282,19 @@ class CalendarSyncManager @Inject constructor(
 		account: Account,
 		desired: DesiredCalendar,
 	): CalendarContractWriter.CalendarInfo? {
+		Log.d(TAG, "ensureCalendar: key=${desired.key} name=${desired.displayName}")
 		val existing = writer.findCalendarByKey(account, desired.key)
 		if (existing != null) {
+			Log.d(TAG, "ensureCalendar: found existing calendar id=${existing.id}")
 			// Update name/color in case they changed
 			writer.updateCalendar(existing.id, desired.displayName, desired.color)
 			return existing
 		}
+		Log.d(TAG, "ensureCalendar: creating new calendar")
 		val id = writer.createCalendar(account, desired.displayName, desired.color, desired.key)
+		if (id == null) {
+			Log.e(TAG, "ensureCalendar: createCalendar returned null for ${desired.displayName}")
+		}
 		return id?.let { writer.getCalendars(account).firstOrNull { cal -> cal.id == it } }
 	}
 
@@ -296,6 +307,7 @@ class CalendarSyncManager @Inject constructor(
 		rangeStart: LocalDate,
 		rangeEnd: LocalDate,
 	) {
+		Log.d(TAG, "syncCalendarEvents: calendarId=$calendarId element=${desired.element?.id}")
 		val element = desired.element ?: return
 
 		// Fetch timetable from Untis (or cache)
@@ -326,6 +338,7 @@ class CalendarSyncManager @Inject constructor(
 			profileId = user.id,
 			calendarKey = desired.key,
 		)
+		Log.d(TAG, "syncCalendarEvents: mapped ${events.size} events from ${originalPeriods.size} periods")
 
 		// Upsert events (in-place update by stable key)
 		val keptStableKeys = mutableSetOf<String>()
@@ -333,6 +346,7 @@ class CalendarSyncManager @Inject constructor(
 			keptStableKeys.add(event.stableKey)
 			writer.upsertEvent(calendarId, event)
 		}
+		Log.d(TAG, "syncCalendarEvents: upserted ${events.size} events, keeping ${keptStableKeys.size} stable keys")
 
 		// Delete events that are no longer in the desired set or out of range
 		writer.deleteEventsInRange(
@@ -390,16 +404,27 @@ class CalendarSyncManager @Inject constructor(
 	 * to push changes to the calendar provider without waiting for the periodic sync.
 	 */
 	suspend fun syncProfileNow(userId: Long) {
+		Log.d(TAG, "syncProfileNow: userId=$userId")
 		if (!CalendarPermissions.hasPermissions(context)) {
-			Log.w(TAG, "Calendar permissions not granted, skipping immediate sync")
+			Log.w(TAG, "syncProfileNow: calendar permissions not granted, skipping")
 			return
 		}
 
-		val userWithData = userDao.getByIdWithData(userId) ?: return
+		val userWithData = userDao.getByIdWithData(userId) ?: run {
+			Log.w(TAG, "syncProfileNow: user $userId not found")
+			return
+		}
 		val userSettings = userSettingsRepository.getSettings(userId).first()
-		if (!userSettings.calendarSyncEnabled) return
+		if (!userSettings.calendarSyncEnabled) {
+			Log.d(TAG, "syncProfileNow: sync not enabled for user $userId")
+			return
+		}
 
-		val account = ensureAccountForProfile(userWithData.user) ?: return
+		val account = ensureAccountForProfile(userWithData.user) ?: run {
+			Log.w(TAG, "syncProfileNow: could not ensure account")
+			return
+		}
+		Log.d(TAG, "syncProfileNow: syncing account=${account.name}")
 		syncProfile(userWithData.user, userWithData, userSettings, account)
 	}
 
@@ -431,11 +456,20 @@ class CalendarSyncManager @Inject constructor(
 	 * Creates/removes the account, reschedules periodic sync, and triggers an immediate sync.
 	 */
 	suspend fun onSettingsChanged(userId: Long) {
-		val userWithData = userDao.getByIdWithData(userId) ?: return
+		Log.d(TAG, "onSettingsChanged: userId=$userId")
+		val userWithData = userDao.getByIdWithData(userId) ?: run {
+			Log.w(TAG, "onSettingsChanged: user $userId not found")
+			return
+		}
 		val userSettings = userSettingsRepository.getSettings(userId).first()
+		Log.d(TAG, "onSettingsChanged: calendarSyncEnabled=${userSettings.calendarSyncEnabled}")
 
 		if (userSettings.calendarSyncEnabled) {
-			val account = ensureAccountForProfile(userWithData.user) ?: return
+			val account = ensureAccountForProfile(userWithData.user) ?: run {
+				Log.w(TAG, "onSettingsChanged: could not ensure account for ${userWithData.user.id}")
+				return
+			}
+			Log.d(TAG, "onSettingsChanged: account=${account.name} type=${account.type}")
 			val intervalMinutes = when (userSettings.calendarSyncInterval) {
 				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_15 -> 15
 				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_30 -> 30
@@ -444,8 +478,10 @@ class CalendarSyncManager @Inject constructor(
 				else -> 60
 			}
 			schedulePeriodicSync(account, intervalMinutes)
+			Log.d(TAG, "onSettingsChanged: scheduled periodic sync every $intervalMinutes min")
 			syncProfileNow(userId)
 		} else {
+			Log.d(TAG, "onSettingsChanged: sync disabled, deleting account")
 			deleteAccountForProfile(userId)
 		}
 	}
