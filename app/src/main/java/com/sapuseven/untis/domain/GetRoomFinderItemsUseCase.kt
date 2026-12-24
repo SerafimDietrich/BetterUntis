@@ -67,8 +67,9 @@ class GetRoomFinderItemsUseCaseImpl @Inject constructor(
 
 	private fun fetchRoomStates(room: RoomEntity): Flow<List<Boolean>> {
 		val startDate = weekLogicService.currentWeekStartDate()
+		val currentUser = userRepository.currentUser!!
 
-		return timetableRepository.timetableSource().get(
+		return timetableRepository.timetableSource(currentUser).get(
 			params = TimetableRepository.TimetableParams(
 				room.id,
 				ElementType.ROOM,
@@ -76,7 +77,7 @@ class GetRoomFinderItemsUseCaseImpl @Inject constructor(
 			),
 			fromCache = FromCache.IF_HAVE, // Use a conservative caching strategy to reduce API request count
 			maxAge = ONE_HOUR,
-			additionalKey = userRepository.currentUser!!.id
+			additionalKey = currentUser.id
 		).map(::mapPeriodsToBooleanList)
 	}
 

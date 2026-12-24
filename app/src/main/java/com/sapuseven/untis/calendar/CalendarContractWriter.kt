@@ -210,6 +210,7 @@ class CalendarContractWriter(private val context: Context) {
 			put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
 			put(CalendarContract.Events.EVENT_TIMEZONE, ZoneId.systemDefault().id)
 			put(CalendarContract.Events.HAS_ALARM, 0) // Never set reminders
+			put(CalendarContract.Events.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_READ) // Read-only
 
 			if (event.allDay) {
 				put(CalendarContract.Events.DTSTART, event.startTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())

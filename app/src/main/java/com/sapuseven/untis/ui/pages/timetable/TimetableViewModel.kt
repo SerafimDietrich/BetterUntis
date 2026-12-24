@@ -249,7 +249,7 @@ class TimetableViewModel @Inject constructor(
 			.first { it != null || _needsPersonalTimetable.value } // Take the first non-null _personalElement or null if _needsPersonalTimetable
 
 		return elementToLoad?.let {
-			timetableRepository.timetableSource().getRaw(
+			timetableRepository.timetableSource(currentUser).getRaw(
 				params = TimetableRepository.TimetableParams(
 					elementId = it.id,
 					elementType = it.type,

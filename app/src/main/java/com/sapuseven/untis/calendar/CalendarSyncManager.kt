@@ -1,9 +1,14 @@
 package com.sapuseven.untis.calendar
 
 import android.accounts.Account
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.SyncResult
+import android.os.Build
 import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.sapuseven.untis.R
 import com.sapuseven.untis.api.model.untis.enumeration.ElementType
 import com.sapuseven.untis.api.model.untis.timetable.PeriodElement
@@ -20,6 +25,7 @@ import crocodile8.universal_cache.FromCache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,23 +49,29 @@ class CalendarSyncManager @Inject constructor(
 ) {
 	private val writer = CalendarContractWriter(context)
 
+	/** Tracks consecutive sync failures per profile. Reset on success. */
+	private val failureCounts = ConcurrentHashMap<Long, Int>()
+
 	companion object {
 		private const val TAG = "CalendarSyncManager"
+		private const val MAX_CONSECUTIVE_FAILURES = 3
+		private const val CHANNEL_ID_CALENDAR_SYNC_ERROR = "notifications.calendar_sync_error"
 	}
 
 	/**
 	 * Entry point called by [CalendarSyncAdapter]. Syncs a single account (profile).
 	 */
 	suspend fun performSync(account: Account, result: SyncResult) {
-		try {
-			val profileId = writer.getProfileId(account) ?: run {
-				Log.w(TAG, "Account ${account.name} has no profileId, skipping")
-				return
-			}
+		val profileId = writer.getProfileId(account) ?: run {
+			Log.w(TAG, "Account ${account.name} has no profileId, skipping")
+			return
+		}
 
+		try {
 			val userWithData = userDao.getByIdWithData(profileId) ?: run {
 				Log.w(TAG, "Profile $profileId not found, deleting account")
 				writer.deleteAccount(account)
+				failureCounts.remove(profileId)
 				return
 			}
 
@@ -68,14 +80,50 @@ class CalendarSyncManager @Inject constructor(
 			if (!userSettings.calendarSyncEnabled) {
 				Log.d(TAG, "Calendar sync disabled for profile $profileId, deleting account")
 				writer.deleteAccount(account)
+				failureCounts.remove(profileId)
 				return
 			}
 
 			syncProfile(userWithData.user, userWithData, userSettings, account)
+			failureCounts.remove(profileId) // Reset on success
 			result.stats.numUpdates = 1
 		} catch (e: Exception) {
 			Log.e(TAG, "Sync failed for account ${account.name}", e)
 			result.stats.numIoExceptions = 1
+
+			val count = failureCounts.merge(profileId, 1, Int::plus) ?: 1
+			if (count >= MAX_CONSECUTIVE_FAILURES) {
+				showFailureNotification(profileId, account.name)
+			}
+		}
+	}
+
+	private fun showFailureNotification(profileId: Long, accountName: String) {
+		ensureNotificationChannel()
+
+		val profileName = accountName.removePrefix("BetterUntis: ")
+		val builder = NotificationCompat.Builder(context, CHANNEL_ID_CALENDAR_SYNC_ERROR)
+			.setContentTitle(context.getString(R.string.calendar_sync_notification_title))
+			.setContentText(context.getString(R.string.calendar_sync_notification_text, profileName))
+			.setSmallIcon(R.drawable.notification_error)
+			.setAutoCancel(true)
+			.setCategory(NotificationCompat.CATEGORY_ERROR)
+			.setPriority(NotificationCompat.PRIORITY_LOW)
+
+		NotificationManagerCompat.from(context).notify(profileId.toInt(), builder.build())
+	}
+
+	private fun ensureNotificationChannel() {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+			val channel = NotificationChannel(
+				CHANNEL_ID_CALENDAR_SYNC_ERROR,
+				context.getString(R.string.notifications_channel_backgrounderrors),
+				NotificationManager.IMPORTANCE_LOW
+			).apply {
+				description = context.getString(R.string.notifications_channel_backgrounderrors_desc)
+			}
+			notificationManager.createNotificationChannel(channel)
 		}
 	}
 
@@ -194,7 +242,7 @@ class CalendarSyncManager @Inject constructor(
 	) {
 		// Fetch timetable from Untis (or cache)
 		val originalPeriods = try {
-			timetableRepository.timetableSourceForUser(user).get(
+			timetableRepository.timetableSource(user).get(
 				params = TimetableRepository.TimetableParams(
 					elementId = desired.element.id,
 					elementType = desired.element.type,
