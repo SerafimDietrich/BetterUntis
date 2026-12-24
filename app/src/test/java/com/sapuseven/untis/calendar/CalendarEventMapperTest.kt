@@ -72,6 +72,7 @@ class CalendarEventMapperTest {
 				PeriodElement(ElementType.CLASS, 4L),
 			),
 			`is` = states,
+			homeWorks = null,
 		)
 	}
 
@@ -113,6 +114,7 @@ class CalendarEventMapperTest {
 			text = PeriodText(lesson = "", substitution = "", info = ""),
 			elements = listOf(PeriodElement(ElementType.SUBJECT, 1L)),
 			`is` = listOf(PeriodState.REGULAR),
+			homeWorks = null,
 		)
 		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
 
