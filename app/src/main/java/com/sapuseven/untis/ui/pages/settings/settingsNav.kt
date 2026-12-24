@@ -20,6 +20,7 @@ import com.sapuseven.untis.ui.navigation.AppRoutes
 import com.sapuseven.untis.ui.pages.settings.fragments.SettingsCategoryAbout
 import com.sapuseven.untis.ui.pages.settings.fragments.SettingsCategoryAboutContributors
 import com.sapuseven.untis.ui.pages.settings.fragments.SettingsCategoryAboutLibraries
+import com.sapuseven.untis.ui.pages.settings.fragments.SettingsCategoryCalendarSync
 import com.sapuseven.untis.ui.pages.settings.fragments.SettingsCategoryGeneral
 import com.sapuseven.untis.ui.pages.settings.fragments.SettingsCategoryNotifications
 import com.sapuseven.untis.ui.pages.settings.fragments.SettingsCategoryStyling
@@ -70,6 +71,19 @@ fun NavGraphBuilder.settingsNav(
 				key = AppRoutes.Settings.Timetable(),
 				title = { Text(stringResource(id = R.string.preferences_timetable)) },
 				summary = { Text(stringResource(id = R.string.preferences_timetable_summary)) },
+				icon = {
+					Icon(
+						painter = painterResource(id = R.drawable.settings_timetable),
+						contentDescription = null
+					)
+				},
+				navController = navController
+			)
+
+			SettingsCategory(
+				key = AppRoutes.Settings.CalendarSync,
+				title = { Text(stringResource(id = R.string.calendar_sync_category)) },
+				summary = { Text(stringResource(id = R.string.calendar_sync_enabled_desc)) },
 				icon = {
 					Icon(
 						painter = painterResource(id = R.drawable.settings_timetable),
@@ -131,6 +145,14 @@ fun NavGraphBuilder.settingsNav(
 			title = stringResource(id = R.string.preferences_timetable)
 		) { viewModel ->
 			SettingsCategoryTimetable(viewModel)
+		}
+	}
+	composable<AppRoutes.Settings.CalendarSync> {
+		SettingsScreen(
+			navController = navController,
+			title = stringResource(id = R.string.calendar_sync_category)
+		) { viewModel ->
+			SettingsCategoryCalendarSync(viewModel)
 		}
 	}
 	composable<AppRoutes.Settings.Notifications> {

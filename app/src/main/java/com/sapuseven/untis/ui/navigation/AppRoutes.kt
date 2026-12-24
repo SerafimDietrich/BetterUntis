@@ -70,6 +70,9 @@ object AppRoutes {
 		data class Timetable(@StringRes val highlightTitle: Int = -1)
 
 		@Serializable
+		data object CalendarSync
+
+		@Serializable
 		data object Notifications
 
 		@Serializable

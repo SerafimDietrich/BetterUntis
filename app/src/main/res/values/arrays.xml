@@ -73,5 +73,35 @@
 		<item>4</item>
 		<item>0</item>
 	</string-array>
+
+	<string-array name="calendar_sync_interval_labels">
+		<item>@string/calendar_sync_interval_15</item>
+		<item>@string/calendar_sync_interval_30</item>
+		<item>@string/calendar_sync_interval_60</item>
+		<item>@string/calendar_sync_interval_240</item>
+	</string-array>
+
+	<string-array name="calendar_sync_interval_values" translatable="false">
+		<item>0</item>
+		<item>1</item>
+		<item>2</item>
+		<item>3</item>
+	</string-array>
+
+	<string-array name="calendar_sync_time_range_labels">
+		<item>@string/calendar_sync_range_1_week</item>
+		<item>@string/calendar_sync_range_2_weeks</item>
+		<item>@string/calendar_sync_range_4_weeks</item>
+		<item>@string/calendar_sync_range_8_weeks</item>
+		<item>@string/calendar_sync_range_school_year</item>
+	</string-array>
+
+	<string-array name="calendar_sync_time_range_values" translatable="false">
+		<item>0</item>
+		<item>1</item>
+		<item>2</item>
+		<item>3</item>
+		<item>4</item>
+	</string-array>
 	
 </resources>
