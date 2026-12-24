@@ -122,8 +122,8 @@ class CalendarContractWriter(private val context: Context) {
 			put(CalendarContract.Calendars.CALENDAR_COLOR, color)
 			put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_READ)
 			put(CalendarContract.Calendars.CALENDAR_LOCATION, "")
-			put(CalendarContract.Calendars.CALENDAR_TIMEZONE, ZoneId.systemDefault().id)
-			put(CalendarContract.Calendars.visible, 1)
+			put("calendar_timezone", ZoneId.systemDefault().id)
+			put(CalendarContract.Calendars.VISIBLE, 1)
 			put(CalendarContract.Calendars.SYNC_EVENTS, 1)
 			// Store the calendarKey in OWNER_ACCOUNT as a marker (hacky but works)
 			// A cleaner approach: use the calendar's UNIQUE_ID or store in a pref

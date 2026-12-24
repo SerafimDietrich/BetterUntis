@@ -13,5 +13,5 @@ class CalendarSyncAdapterService : Service() {
 		syncAdapter = CalendarSyncAdapter(this, true)
 	}
 
-	override fun onBind(intent: Intent): IBinder? = syncAdapter?.iBinder
+	override fun onBind(intent: Intent): IBinder? = syncAdapter?.syncAdapterBinder
 }

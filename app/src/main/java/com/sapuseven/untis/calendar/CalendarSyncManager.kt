@@ -249,7 +249,7 @@ class CalendarSyncManager @Inject constructor(
 					startDate = rangeStart,
 					endDate = rangeEnd,
 				),
-				fromCache = FromCache.IF_EXPIRED,
+				fromCache = FromCache.IF_HAVE,
 				maxAge = 60 * 60 * 1000,
 				additionalKey = user.id,
 			).first()

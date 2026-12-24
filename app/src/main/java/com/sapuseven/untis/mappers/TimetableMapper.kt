@@ -69,7 +69,7 @@ class TimetableMapper @Inject constructor(
 	): List<Event<PeriodItem>> {
 		return map { period ->
 			val periodItem = PeriodItem(
-				masterDataRepository = masterDataRepository,
+				nameResolver = masterDataRepository,
 				originalPeriod = period
 			)
 
