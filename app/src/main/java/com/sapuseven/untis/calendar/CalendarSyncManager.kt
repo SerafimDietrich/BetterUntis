@@ -136,8 +136,8 @@ class CalendarSyncManager @Inject constructor(
 		userSettings: UserSettings,
 		account: Account,
 	) {
-		val masterDataRepo = UserMasterDataRepositoryAdapter(userWithData)
-		val mapper = CalendarEventMapper(context, masterDataRepo)
+		val nameResolver = UserWithDataNameResolver(userWithData)
+		val mapper = CalendarEventMapper(context, nameResolver)
 
 		// Determine the time range for this sync
 		val (rangeStart, rangeEnd) = computeTimeRange(userSettings, userWithData)

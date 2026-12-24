@@ -6,7 +6,7 @@ import com.sapuseven.untis.api.model.untis.enumeration.ElementType
 import com.sapuseven.untis.api.model.untis.enumeration.PeriodState
 import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.data.database.entities.HolidayEntity
-import com.sapuseven.untis.data.repository.MasterDataRepository
+import com.sapuseven.untis.data.repository.ElementNameResolver
 import com.sapuseven.untis.models.PeriodItem
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -18,7 +18,7 @@ import java.time.format.DateTimeFormatter
  */
 class CalendarEventMapper(
 	private val context: Context,
-	private val masterDataRepository: MasterDataRepository,
+	private val nameResolver: ElementNameResolver,
 ) {
 	companion object {
 		private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -45,7 +45,7 @@ class CalendarEventMapper(
 		calendarKey: String,
 	): List<CalendarEventData> {
 		return mergedPeriods.map { merged ->
-			val periodItem = PeriodItem(masterDataRepository, merged)
+			val periodItem = PeriodItem(nameResolver, merged)
 			val originalSegments = findOriginalSegments(merged, originalPeriods)
 
 			mapSinglePeriodToEvent(periodItem, originalSegments, profileId, calendarKey)

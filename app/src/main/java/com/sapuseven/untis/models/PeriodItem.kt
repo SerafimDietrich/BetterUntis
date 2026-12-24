@@ -9,13 +9,13 @@ import com.sapuseven.untis.api.model.untis.enumeration.ElementType
 import com.sapuseven.untis.api.model.untis.enumeration.PeriodState
 import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.api.model.untis.timetable.PeriodElement
-import com.sapuseven.untis.data.repository.MasterDataRepository
+import com.sapuseven.untis.data.repository.ElementNameResolver
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
 @Serializable
 class PeriodItem(
-	@Transient private var masterDataRepository: MasterDataRepository? = null,
+	@Transient private var nameResolver: ElementNameResolver? = null,
 	var originalPeriod: Period
 ) {
 	val classes = HashSet<PeriodElement>()
@@ -58,12 +58,12 @@ class PeriodItem(
 
 	fun getShort(type: ElementType, list: HashSet<PeriodElement> = getListFor(type)) =
 		list.joinToString(ELEMENT_NAME_SEPARATOR) {
-			masterDataRepository?.getShortName(it.id, type) ?: ELEMENT_NAME_UNKNOWN
+			nameResolver?.getShortName(it.id, type) ?: ELEMENT_NAME_UNKNOWN
 		}
 
 	fun getLong(type: ElementType, list: HashSet<PeriodElement> = getListFor(type)) =
 		list.joinToString(ELEMENT_NAME_SEPARATOR) {
-			masterDataRepository?.getLongName(it.id, type) ?: ELEMENT_NAME_UNKNOWN
+			nameResolver?.getLongName(it.id, type) ?: ELEMENT_NAME_UNKNOWN
 		}
 
 	fun getShortAnnotated(
@@ -74,12 +74,12 @@ class PeriodItem(
 		return buildAnnotatedString {
 			list.forEach {
 				if (length > 0) append(ELEMENT_NAME_SEPARATOR)
-				append(masterDataRepository?.getShortName(it.id, type) ?: ELEMENT_NAME_UNKNOWN)
+				append(nameResolver?.getShortName(it.id, type) ?: ELEMENT_NAME_UNKNOWN)
 
 				if (includeOrgIds && it.id != it.orgId && it.orgId != 0L) {
 					append(ELEMENT_NAME_SEPARATOR)
 					withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) {
-						append(masterDataRepository?.getShortName(it.orgId, type) ?: ELEMENT_NAME_UNKNOWN)
+						append(nameResolver?.getShortName(it.orgId, type) ?: ELEMENT_NAME_UNKNOWN)
 					}
 				}
 			}

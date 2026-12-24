@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-interface MasterDataRepository {
+interface MasterDataRepository : ElementNameResolver {
 	val user: User?
 	val userData: UserWithData?
 
@@ -34,10 +34,8 @@ interface MasterDataRepository {
 	val allSubjects: StateFlow<List<PeriodElement>>
 	val allRooms: StateFlow<List<PeriodElement>>
 
-	fun getShortName(id: Long, type: ElementType? = null, default: String = ELEMENT_NAME_UNKNOWN): String
 	fun getShortName(periodElement: PeriodElement, default: String = ELEMENT_NAME_UNKNOWN): String
 
-	fun getLongName(id: Long, type: ElementType, default: String = ELEMENT_NAME_UNKNOWN): String
 	fun getLongName(periodElement: PeriodElement, default: String = ELEMENT_NAME_UNKNOWN): String
 
 	fun isAllowed(id: Long, type: ElementType? = null): Boolean
