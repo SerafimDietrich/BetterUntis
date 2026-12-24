@@ -23,6 +23,27 @@ enum AbsencesTimeRange {
   NINETY_DAYS = 4;
 }
 
+enum CalendarSyncInterval {
+  CALENDAR_SYNC_INTERVAL_15 = 0;
+  CALENDAR_SYNC_INTERVAL_30 = 1;
+  CALENDAR_SYNC_INTERVAL_60 = 2;
+  CALENDAR_SYNC_INTERVAL_240 = 3;
+}
+
+enum CalendarSyncTimeRange {
+  CALENDAR_SYNC_RANGE_1_WEEK = 0;
+  CALENDAR_SYNC_RANGE_2_WEEKS = 1;
+  CALENDAR_SYNC_RANGE_4_WEEKS = 2;
+  CALENDAR_SYNC_RANGE_8_WEEKS = 3;
+  CALENDAR_SYNC_RANGE_SCHOOL_YEAR = 4;
+}
+
+message CalendarSyncFavorite {
+  TimetableElement element = 1;
+  bool enabled = 2 [default = true];
+  uint32 color = 3;
+}
+
 message UserSettings {
   bool exitConfirmation = 1;
   bool flingEnable = 2;
@@ -78,6 +99,11 @@ message UserSettings {
   bool infocenterAbsencesSortReverse = 51;
   AbsencesTimeRange infocenterAbsencesTimeRange = 52;
   repeated TimetableElement bookmarks = 57;
+  bool calendarSyncEnabled = 58;
+  uint32 calendarSyncPersonalColor = 59;
+  CalendarSyncInterval calendarSyncInterval = 60 [default = CALENDAR_SYNC_INTERVAL_60];
+  CalendarSyncTimeRange calendarSyncTimeRange = 61 [default = CALENDAR_SYNC_RANGE_4_WEEKS];
+  repeated CalendarSyncFavorite calendarSyncFavorites = 62;
 }
 
 message GlobalSettings {
