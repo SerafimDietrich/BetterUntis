@@ -10,7 +10,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,12 +20,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ElementItem
 import com.sapuseven.untis.R
 import com.sapuseven.untis.api.model.untis.timetable.PeriodElement
 import com.sapuseven.untis.data.settings.model.CalendarSyncFavorite
 import com.sapuseven.untis.data.settings.model.TimetableElement
 import com.sapuseven.untis.data.settings.model.UserSettings
+import com.sapuseven.untis.ui.common.ColorPickerDialog
 import com.sapuseven.untis.ui.pages.settings.SettingsScreenViewModel
 import com.sapuseven.untis.ui.preferences.toPeriodElement
 import kotlinx.coroutines.launch
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun CalendarSyncFavoritesList(viewModel: SettingsScreenViewModel) {
 	val scope = rememberCoroutineScope()
-	val settings by viewModel.userSettingsRepository.getSettings().collectAsState(initial = UserSettings.getDefaultInstance())
+	val settings by viewModel.userSettingsRepository.getSettings().collectAsStateWithLifecycle(initialValue = UserSettings.getDefaultInstance())
 	val masterDataRepository = viewModel.masterDataRepository
 
 	val bookmarks = settings.bookmarksList
@@ -85,7 +86,7 @@ fun CalendarSyncFavoritesList(viewModel: SettingsScreenViewModel) {
 				onColorChange = { newColor ->
 					scope.launch {
 						viewModel.userSettingsRepository.updateSettings {
-							updateCalendarSyncFavorite(bookmark, enabled, newColor)
+							updateCalendarSyncFavorite(bookmark, enabled, newColor ?: 0)
 						}
 						viewModel.onCalendarSyncSettingsChanged()
 					}
@@ -102,7 +103,7 @@ private fun FavoriteRow(
 	color: Int,
 	masterDataRepository: com.sapuseven.untis.data.repository.MasterDataRepository,
 	onEnabledChange: (Boolean) -> Unit,
-	onColorChange: (Int) -> Unit,
+	onColorChange: (Int?) -> Unit,
 ) {
 	var showColorPicker by remember { mutableStateOf(false) }
 
@@ -120,7 +121,6 @@ private fun FavoriteRow(
 		},
 		trailingContent = {
 			Row {
-				// Color indicator button
 				Icon(
 					painter = painterResource(id = R.drawable.settings_styling),
 					contentDescription = stringResource(R.string.preferences_default_color),
@@ -133,9 +133,16 @@ private fun FavoriteRow(
 		}
 	)
 
-	// TODO: Implement color picker dialog
-	// For now, the color picker is a placeholder. A full implementation
-	// would show a color selection dialog and call onColorChange.
+	if (showColorPicker) {
+		ColorPickerDialog(
+			initialColor = color.takeIf { it != 0 },
+			onColorSelected = { newColor ->
+				showColorPicker = false
+				onColorChange(newColor)
+			},
+			onDismiss = { showColorPicker = false }
+		)
+	}
 }
 
 /**

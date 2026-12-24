@@ -399,7 +399,7 @@ class CalendarSyncManager @Inject constructor(
 		val userSettings = userSettingsRepository.getSettings(userId).first()
 		if (!userSettings.calendarSyncEnabled) return
 
-		val account = ensureAccountForProfile(userWithData.user)
+		val account = ensureAccountForProfile(userWithData.user) ?: return
 		syncProfile(userWithData.user, userWithData, userSettings, account)
 	}
 
@@ -407,7 +407,11 @@ class CalendarSyncManager @Inject constructor(
 	 * Ensures an Android account exists for the given profile.
 	 * Called when the user enables calendar sync for a profile.
 	 */
-	suspend fun ensureAccountForProfile(user: User): Account {
+	suspend fun ensureAccountForProfile(user: User): Account? {
+		if (!CalendarPermissions.hasPermissions(context)) {
+			Log.w(TAG, "Calendar permissions not granted, cannot create account for profile ${user.id}")
+			return null
+		}
 		val existing = writer.getAllAccounts().firstOrNull { writer.getProfileId(it) == user.id }
 		return existing ?: writer.createAccount(user.id, user.getDisplayedName(context))
 	}
@@ -431,7 +435,7 @@ class CalendarSyncManager @Inject constructor(
 		val userSettings = userSettingsRepository.getSettings(userId).first()
 
 		if (userSettings.calendarSyncEnabled) {
-			val account = ensureAccountForProfile(userWithData.user)
+			val account = ensureAccountForProfile(userWithData.user) ?: return
 			val intervalMinutes = when (userSettings.calendarSyncInterval) {
 				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_15 -> 15
 				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_30 -> 30
