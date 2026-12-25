@@ -6,6 +6,7 @@ import android.content.ContentProviderClient
 import android.content.Context
 import android.content.SyncResult
 import android.os.Bundle
+import android.util.Log
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -29,9 +30,18 @@ class CalendarSyncAdapter(
 			context,
 			CalendarSyncEntryPoint::class.java
 		)
-		runBlocking(Dispatchers.IO) {
-			entryPoint.calendarSyncManager().performSync(account, result, provider)
+		try {
+			runBlocking(Dispatchers.IO) {
+				entryPoint.calendarSyncManager().performSync(account, result, provider)
+			}
+		} catch (e: InterruptedException) {
+			Thread.currentThread().interrupt()
+			Log.w(TAG, "Sync interrupted for account ${account.name}")
 		}
+	}
+
+	private companion object {
+		const val TAG = "CalendarSyncAdapter"
 	}
 
 	@EntryPoint
