@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ElementItem
 import com.sapuseven.untis.R
+import com.sapuseven.untis.calendar.CalendarSyncDefaults
 import com.sapuseven.untis.api.model.untis.timetable.PeriodElement
 import com.sapuseven.untis.data.settings.model.CalendarSyncBookmark
 import com.sapuseven.untis.data.settings.model.TimetableElement
@@ -123,7 +124,7 @@ private fun BookmarkRow(
 				Icon(
 					painter = painterResource(id = R.drawable.settings_styling),
 					contentDescription = stringResource(R.string.preferences_default_color),
-					tint = Color(color.takeIf { it != 0 } ?: 0xFF2196F3.toInt()),
+					tint = Color(color.takeIf { it != 0 } ?: CalendarSyncDefaults.DEFAULT_COLOR),
 					modifier = Modifier
 						.clickable { showColorPicker = true }
 						.width(48.dp)

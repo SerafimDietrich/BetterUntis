@@ -204,7 +204,7 @@ class CalendarSyncManager @Inject constructor(
 			key = "${user.id}_holidays",
 			element = null,
 			displayName = context.getString(R.string.calendar_sync_holidays_calendar, profileShortName),
-			color = 0xFF4CAF50.toInt(),
+			color = CalendarSyncDefaults.HOLIDAYS_COLOR,
 			type = CalendarType.HOLIDAYS,
 		))
 
@@ -343,7 +343,7 @@ class CalendarSyncManager @Inject constructor(
 			ElementType.SUBJECT -> userWithData.subjects.find { it.id == element.id }?.backColor
 				?.removePrefix("#")?.toLongOrNull(16)?.toInt()
 			else -> null
-		} ?: 0xFF2196F3.toInt()
+		} ?: CalendarSyncDefaults.DEFAULT_COLOR
 	}
 
 	suspend fun ensureAccountForProfile(user: User): Account? {
@@ -419,7 +419,7 @@ class CalendarSyncManager @Inject constructor(
 	private fun showFailureNotification(profileId: Long, accountName: String) {
 		ensureNotificationChannel()
 
-		val profileName = accountName.removePrefix("BetterUntis: ")
+		val profileName = accountName.removePrefix(CalendarContractWriter.ACCOUNT_NAME_PREFIX)
 		val builder = NotificationCompat.Builder(context, CHANNEL_ID_CALENDAR_SYNC_ERROR)
 			.setContentTitle(context.getString(R.string.calendar_sync_notification_title))
 			.setContentText(context.getString(R.string.calendar_sync_notification_text, profileName))

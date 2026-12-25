@@ -22,6 +22,8 @@ class CalendarContractWriter(private val context: Context) {
 		private const val TAG = "CalendarContractWriter"
 		const val ACCOUNT_TYPE: String = "${com.sapuseven.untis.BuildConfig.APPLICATION_ID}.calendar"
 		const val AUTHORITY: String = "com.android.calendar"
+		const val ACCOUNT_NAME_PREFIX: String = "BetterUntis: "
+		const val USER_DATA_PROFILE_ID: String = "profileId"
 		private const val USER_DATA_CALENDAR_KEY_PREFIX = "cal_"
 	}
 
@@ -38,7 +40,7 @@ class CalendarContractWriter(private val context: Context) {
 	fun createAccount(profileId: Long, profileName: String): Account {
 		val account = Account(buildAccountName(profileName), ACCOUNT_TYPE)
 		accountManager.addAccountExplicitly(account, null, null)
-		accountManager.setUserData(account, "profileId", profileId.toString())
+		accountManager.setUserData(account, USER_DATA_PROFILE_ID, profileId.toString())
 		return account
 	}
 
@@ -53,9 +55,9 @@ class CalendarContractWriter(private val context: Context) {
 	}
 
 	fun getProfileId(account: Account): Long? =
-		accountManager.getUserData(account, "profileId")?.toLongOrNull()
+		accountManager.getUserData(account, USER_DATA_PROFILE_ID)?.toLongOrNull()
 
-	private fun buildAccountName(profileName: String): String = "BetterUntis: $profileName"
+	private fun buildAccountName(profileName: String): String = "$ACCOUNT_NAME_PREFIX$profileName"
 
 
 	private fun storeCalendarKey(account: Account, calendarId: Long, calendarKey: String) {

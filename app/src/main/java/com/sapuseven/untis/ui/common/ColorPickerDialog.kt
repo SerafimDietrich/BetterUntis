@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sapuseven.untis.R
+import com.sapuseven.untis.calendar.CalendarSyncDefaults
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -27,7 +28,7 @@ fun ColorPickerDialog(
 	onDismiss: () -> Unit,
 ) {
 	val presetColors = listOf(
-		0xFF2196F3.toInt(), // Blue
+		CalendarSyncDefaults.DEFAULT_COLOR, // Blue
 		0xFFF44336.toInt(), // Red
 		0xFF4CAF50.toInt(), // Green
 		0xFFFF9800.toInt(), // Orange

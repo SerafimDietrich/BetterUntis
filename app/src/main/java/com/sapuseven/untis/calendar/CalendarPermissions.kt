@@ -8,6 +8,8 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
 object CalendarPermissions {
+	const val REQUEST_CODE = 1001
+
 	val REQUIRED_PERMISSIONS = arrayOf(
 		Manifest.permission.READ_CALENDAR,
 		Manifest.permission.WRITE_CALENDAR,
@@ -19,7 +21,7 @@ object CalendarPermissions {
 		}
 	}
 
-	fun requestPermissions(activity: Activity, requestCode: Int = 1001) {
+	fun requestPermissions(activity: Activity, requestCode: Int = REQUEST_CODE) {
 		ActivityCompat.requestPermissions(activity, REQUIRED_PERMISSIONS, requestCode)
 	}
 }
