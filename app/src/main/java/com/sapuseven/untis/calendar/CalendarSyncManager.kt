@@ -129,7 +129,7 @@ class CalendarSyncManager @Inject constructor(
 		val desiredKeys = desiredCalendars.map { it.key }.toSet()
 		existingCalendars.forEach { existing ->
 			if (existing.calendarKey !in desiredKeys) {
-				writer.deleteCalendar(provider, existing.id)
+				writer.deleteCalendar(provider, account, existing.id)
 			}
 		}
 
@@ -138,10 +138,10 @@ class CalendarSyncManager @Inject constructor(
 			if (calendar != null) {
 				when (desired.type) {
 					CalendarType.HOLIDAYS -> syncHolidays(
-						user, userWithData, mapper, provider, calendar.id, desired, rangeStart, rangeEnd
+						user, userWithData, mapper, provider, account, calendar.id, desired, rangeStart, rangeEnd
 					)
 					CalendarType.PERSONAL, CalendarType.BOOKMARK -> syncCalendarEvents(
-						user, userWithData, mapper, provider,
+						user, userWithData, mapper, provider, account,
 						calendar.id, desired, rangeStart, rangeEnd
 					)
 				}
@@ -218,7 +218,7 @@ class CalendarSyncManager @Inject constructor(
 	): CalendarContractWriter.CalendarInfo? {
 		val existing = writer.findCalendarByKey(provider, account, desired.key)
 		if (existing != null) {
-			writer.updateCalendar(provider, existing.id, desired.displayName, desired.color)
+			writer.updateCalendar(provider, account, existing.id, desired.displayName, desired.color)
 			return existing
 		}
 		val id = writer.createCalendar(provider, account, desired.displayName, desired.color, desired.key)
@@ -233,6 +233,7 @@ class CalendarSyncManager @Inject constructor(
 		userWithData: UserWithData,
 		mapper: CalendarEventMapper,
 		provider: ContentProviderClient,
+		account: Account,
 		calendarId: Long,
 		desired: DesiredCalendar,
 		rangeStart: LocalDate,
@@ -246,7 +247,7 @@ class CalendarSyncManager @Inject constructor(
 		}
 
 		writer.syncEvents(
-			provider, calendarId,
+			provider, account, calendarId,
 			rangeStart.atStartOfDay(),
 			rangeEnd.atStartOfDay().plusDays(1),
 			holidayEvents
@@ -258,6 +259,7 @@ class CalendarSyncManager @Inject constructor(
 		userWithData: UserWithData,
 		mapper: CalendarEventMapper,
 		provider: ContentProviderClient,
+		account: Account,
 		calendarId: Long,
 		desired: DesiredCalendar,
 		rangeStart: LocalDate,
@@ -292,7 +294,7 @@ class CalendarSyncManager @Inject constructor(
 		)
 
 		writer.syncEvents(
-			provider, calendarId,
+			provider, account, calendarId,
 			rangeStart.atStartOfDay(),
 			rangeEnd.atStartOfDay().plusDays(1),
 			events

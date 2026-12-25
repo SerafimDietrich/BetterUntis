@@ -14,8 +14,9 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * All writes must go through a ContentProviderClient from the sync adapter.
- * Direct ContentResolver writes are rejected by CalendarContract.
+ * All calls must go through a ContentProviderClient from the sync adapter and
+ * use [asSyncAdapter] URIs. Direct ContentResolver writes are rejected by
+ * CalendarContract ("Only sync adapters may write to account_name").
  */
 class CalendarContractWriter(private val context: Context) {
 
@@ -54,6 +55,12 @@ class CalendarContractWriter(private val context: Context) {
 
 	private fun buildAccountName(profileName: String): String = "$ACCOUNT_NAME_PREFIX$profileName"
 
+	private fun asSyncAdapter(uri: Uri, account: Account): Uri = uri.buildUpon()
+		.appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
+		.appendQueryParameter(CalendarContract.Calendars.ACCOUNT_NAME, account.name)
+		.appendQueryParameter(CalendarContract.Calendars.ACCOUNT_TYPE, account.type)
+		.build()
+
 
 	private fun storeCalendarKey(account: Account, calendarId: Long, calendarKey: String) {
 		accountManager.setUserData(account, USER_DATA_CALENDAR_KEY_PREFIX + calendarId, calendarKey)
@@ -85,7 +92,7 @@ class CalendarContractWriter(private val context: Context) {
 
 		return try {
 			provider.query(
-				CalendarContract.Calendars.CONTENT_URI,
+				asSyncAdapter(CalendarContract.Calendars.CONTENT_URI, account),
 				projection, selection, selectionArgs, null
 			)?.use { cursor ->
 				buildList {
@@ -127,7 +134,7 @@ class CalendarContractWriter(private val context: Context) {
 		}
 
 		return try {
-			val uri = provider.insert(CalendarContract.Calendars.CONTENT_URI, values)
+			val uri = provider.insert(asSyncAdapter(CalendarContract.Calendars.CONTENT_URI, account), values)
 			uri?.let { id ->
 				val calendarId = ContentUris.parseId(id)
 				storeCalendarKey(account, calendarId, calendarKey)
@@ -139,7 +146,7 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	fun updateCalendar(provider: ContentProviderClient, calendarId: Long, name: String? = null, color: Int? = null) {
+	fun updateCalendar(provider: ContentProviderClient, account: Account, calendarId: Long, name: String? = null, color: Int? = null) {
 		val values = ContentValues().apply {
 			name?.let { put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, it) }
 			color?.let { put(CalendarContract.Calendars.CALENDAR_COLOR, it) }
@@ -147,7 +154,7 @@ class CalendarContractWriter(private val context: Context) {
 		if (values.size() > 0) {
 			try {
 				provider.update(
-					ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, calendarId),
+					asSyncAdapter(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, calendarId), account),
 					values, null, null
 				)
 			} catch (e: Exception) {
@@ -156,10 +163,10 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	fun deleteCalendar(provider: ContentProviderClient, calendarId: Long) {
+	fun deleteCalendar(provider: ContentProviderClient, account: Account, calendarId: Long) {
 		try {
 			provider.delete(
-				ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, calendarId),
+				asSyncAdapter(ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, calendarId), account),
 				null, null
 			)
 		} catch (e: Exception) {
@@ -175,12 +182,13 @@ class CalendarContractWriter(private val context: Context) {
 
 	fun syncEvents(
 		provider: ContentProviderClient,
+		account: Account,
 		calendarId: Long,
 		startTime: LocalDateTime,
 		endTime: LocalDateTime,
 		events: List<CalendarEventData>,
 	) {
-		val existingEvents = getExistingEvents(provider, calendarId, startTime, endTime)
+		val existingEvents = getExistingEvents(provider, account, calendarId, startTime, endTime)
 		val existingByKey = existingEvents.filter { it.stableKey != null }.associateBy { it.stableKey }
 		val keptStableKeys = events.mapTo(mutableSetOf()) { it.stableKey }
 
@@ -203,11 +211,11 @@ class CalendarContractWriter(private val context: Context) {
 				val existing = existingByKey[event.stableKey]
 				if (existing != null) {
 					provider.update(
-						ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, existing.id),
+						asSyncAdapter(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, existing.id), account),
 						values, null, null
 					)
 				} else {
-					provider.insert(CalendarContract.Events.CONTENT_URI, values)
+					provider.insert(asSyncAdapter(CalendarContract.Events.CONTENT_URI, account), values)
 				}
 			} catch (e: Exception) {
 				Log.e(TAG, "Failed to upsert event: ${event.title}", e)
@@ -215,10 +223,10 @@ class CalendarContractWriter(private val context: Context) {
 		}
 
 		existingEvents.filter { it.stableKey !in keptStableKeys }
-			.forEach { deleteEvent(provider, it.id) }
+			.forEach { deleteEvent(provider, account, it.id) }
 	}
 
-	private fun getExistingEvents(provider: ContentProviderClient, calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime): List<ExistingEvent> {
+	private fun getExistingEvents(provider: ContentProviderClient, account: Account, calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime): List<ExistingEvent> {
 		val projection = arrayOf(
 			CalendarContract.Events._ID,
 			CalendarContract.Events.ORIGINAL_SYNC_ID,
@@ -232,7 +240,7 @@ class CalendarContractWriter(private val context: Context) {
 
 		return try {
 			provider.query(
-				CalendarContract.Events.CONTENT_URI,
+				asSyncAdapter(CalendarContract.Events.CONTENT_URI, account),
 				projection, selection, selectionArgs, null
 			)?.use { cursor ->
 				buildList {
@@ -250,10 +258,10 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	private fun deleteEvent(provider: ContentProviderClient, eventId: Long) {
+	private fun deleteEvent(provider: ContentProviderClient, account: Account, eventId: Long) {
 		try {
 			provider.delete(
-				ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId),
+				asSyncAdapter(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId), account),
 				null, null
 			)
 		} catch (e: Exception) {
