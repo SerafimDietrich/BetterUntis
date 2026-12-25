@@ -32,11 +32,6 @@ class CalendarContractWriter(private val context: Context) {
 	private val accountManager: AccountManager = AccountManager.get(context)
 
 
-	fun getAccount(profileId: Long, profileName: String): Account? {
-		return accountManager.getAccountsByType(ACCOUNT_TYPE)
-			.firstOrNull { it.name == buildAccountName(profileName) }
-	}
-
 	fun getAllAccounts(): Array<Account> = accountManager.getAccountsByType(ACCOUNT_TYPE)
 
 	fun createAccount(profileId: Long, profileName: String): Account {
