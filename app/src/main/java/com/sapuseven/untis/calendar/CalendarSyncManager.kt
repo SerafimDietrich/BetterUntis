@@ -222,9 +222,6 @@ class CalendarSyncManager @Inject constructor(
 			return existing
 		}
 		val id = writer.createCalendar(provider, account, desired.displayName, desired.color, desired.key)
-		if (id == null) {
-			Log.e(TAG, "ensureCalendar: createCalendar returned null for ${desired.displayName}")
-		}
 		return id?.let { writer.getCalendars(provider, account).firstOrNull { cal -> cal.id == it } }
 	}
 
