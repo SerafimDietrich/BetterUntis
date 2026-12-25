@@ -459,8 +459,7 @@
     <string name="calendar_sync_event_status_exam">Exam</string>
     <string name="calendar_sync_notification_title">Calendar sync failed</string>
     <string name="calendar_sync_notification_text">Calendar sync for %1$s failed. Will retry automatically.</string>
-    <string name="calendar_sync_calendar_name">%1$s (%2$s)</string>
-    <string name="calendar_sync_holidays_calendar">Holidays (%1$s)</string>
+    <string name="calendar_sync_holidays_calendar">Holidays</string>
     <string name="calendar_sync_no_bookmarks">No bookmark timetables. Add bookmarks in the Timetable drawer.</string>
     <string name="calendar_sync_permission_required">Calendar permission required</string>
     <string name="calendar_sync_permission_required_desc">Calendar sync needs access to your calendars. Tap to grant permission.</string>

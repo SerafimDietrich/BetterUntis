@@ -173,17 +173,15 @@ class CalendarSyncManager @Inject constructor(
 		userWithData: UserWithData,
 	): List<DesiredCalendar> {
 		val result = mutableListOf<DesiredCalendar>()
-		val profileShortName = user.getDisplayedName(context)
 
 		val personalElement = userSettings.timetablePersonalTimetable?.toPeriodElement()
 			?: user.userData.getPeriodElement()
 
 		if (personalElement != null) {
-			val elementLongName = resolveElementLongName(userWithData, personalElement)
 			result.add(DesiredCalendar(
 				key = CalendarEventMapper.buildCalendarKey(user.id, personalElement.id, personalElement.type),
 				element = personalElement,
-				displayName = context.getString(R.string.calendar_sync_calendar_name, elementLongName, profileShortName),
+				displayName = resolveElementShortName(userWithData, personalElement),
 				color = userSettings.calendarSyncPersonalColor.takeIf { it != 0 }
 					?: resolveDefaultColor(userWithData, personalElement),
 				type = CalendarType.PERSONAL,
@@ -196,11 +194,10 @@ class CalendarSyncManager @Inject constructor(
 			val config = bookmarkConfigs[bookmark]
 			val enabled = config?.enabled ?: true
 			if (enabled) {
-				val elementLongName = resolveElementLongName(userWithData, element)
 				result.add(DesiredCalendar(
 					key = CalendarEventMapper.buildCalendarKey(user.id, element.id, element.type),
 					element = element,
-					displayName = context.getString(R.string.calendar_sync_calendar_name, elementLongName, profileShortName),
+					displayName = resolveElementShortName(userWithData, element),
 					color = config?.color?.takeIf { it != 0 }
 						?: resolveDefaultColor(userWithData, element),
 					type = CalendarType.BOOKMARK,
@@ -211,7 +208,7 @@ class CalendarSyncManager @Inject constructor(
 		result.add(DesiredCalendar(
 			key = "${user.id}_holidays",
 			element = null,
-			displayName = context.getString(R.string.calendar_sync_holidays_calendar, profileShortName),
+			displayName = context.getString(R.string.calendar_sync_holidays_calendar),
 			color = CalendarSyncDefaults.HOLIDAYS_COLOR,
 			type = CalendarType.HOLIDAYS,
 		))
@@ -335,12 +332,12 @@ class CalendarSyncManager @Inject constructor(
 		}
 	}
 
-	private fun resolveElementLongName(userWithData: UserWithData, element: PeriodElement): String {
+	private fun resolveElementShortName(userWithData: UserWithData, element: PeriodElement): String {
 		return when (element.type) {
-			ElementType.CLASS -> userWithData.klassen.find { it.id == element.id }?.longName
-			ElementType.TEACHER -> userWithData.teachers.find { it.id == element.id }?.let { "${it.firstName} ${it.lastName}" }
-			ElementType.SUBJECT -> userWithData.subjects.find { it.id == element.id }?.longName
-			ElementType.ROOM -> userWithData.rooms.find { it.id == element.id }?.longName
+			ElementType.CLASS -> userWithData.klassen.find { it.id == element.id }?.name
+			ElementType.TEACHER -> userWithData.teachers.find { it.id == element.id }?.name
+			ElementType.SUBJECT -> userWithData.subjects.find { it.id == element.id }?.name
+			ElementType.ROOM -> userWithData.rooms.find { it.id == element.id }?.name
 			else -> null
 		} ?: element.id.toString()
 	}
