@@ -444,8 +444,8 @@
     <string name="calendar_sync_range_4_weeks">4 weeks</string>
     <string name="calendar_sync_range_8_weeks">8 weeks</string>
     <string name="calendar_sync_range_school_year">Whole school year</string>
-    <string name="calendar_sync_event_cancelled_prefix">[Cancelled] </string>
-    <string name="calendar_sync_event_exam_prefix">[Exam] </string>
+    <string name="calendar_sync_event_cancelled_prefix">"[Cancelled] "</string>
+    <string name="calendar_sync_event_exam_prefix">"[Exam] "</string>
     <string name="calendar_sync_event_teacher">Teacher: %1$s</string>
     <string name="calendar_sync_event_class">Class: %1$s</string>
     <string name="calendar_sync_event_subject">Subject: %1$s</string>
