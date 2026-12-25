@@ -19,6 +19,7 @@
 - Terminology: favorite timetables are called **bookmarks** (proto field `bookmarks`). Never use "favorite" in new code.
 - When using protobuf-generated accessors, verify the exact generated names against `app/src/main/proto/settings.proto` (repeated fields generate plural forms like `removeCalendarSyncBookmarks(Int)`).
 - Verify Android/framework API behavior against AOSP sources or official documentation instead of assuming. In particular, SQL selection arguments must match the selection placeholders in order.
+- Android string resources trim leading/trailing whitespace; wrap values in quotes to preserve significant spaces (e.g. `"[Cancelled] "`).
 
 ## Building and CI monitoring
 
