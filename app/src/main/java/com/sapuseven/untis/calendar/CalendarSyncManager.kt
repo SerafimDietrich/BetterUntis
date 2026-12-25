@@ -28,6 +28,7 @@ import com.sapuseven.untis.ui.preferences.toPeriodElement
 import crocodile8.universal_cache.FromCache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.time.LocalDate
 import javax.inject.Inject
@@ -55,6 +56,7 @@ class CalendarSyncManager @Inject constructor(
 		private const val CHANNEL_ID_CALENDAR_SYNC_ERROR = "notifications.calendar_sync_error"
 		private const val PREFS_NAME = "calendar_sync_state"
 		private const val PREF_FAILURE_COUNT_PREFIX = "failures_"
+		private const val FETCH_TIMEOUT_MS = 60_000L
 	}
 
 	private fun failureCount(profileId: Long): Int = prefs.getInt(PREF_FAILURE_COUNT_PREFIX + profileId, 0)
@@ -265,19 +267,24 @@ class CalendarSyncManager @Inject constructor(
 		val element = desired.element ?: return
 
 		val originalPeriods = try {
-			timetableRepository.timetableSource(user, notifyOnUpdate = false).get(
-				params = TimetableRepository.TimetableParams(
-					elementId = element.id,
-					elementType = element.type,
-					startDate = rangeStart,
-					endDate = rangeEnd,
-				),
-				fromCache = FromCache.IF_HAVE,
-				maxAge = 60 * 60 * 1000,
-				additionalKey = user.id,
-			).first()
+			withTimeoutOrNull(FETCH_TIMEOUT_MS) {
+				timetableRepository.timetableSource(user, notifyOnUpdate = false).get(
+					params = TimetableRepository.TimetableParams(
+						elementId = element.id,
+						elementType = element.type,
+						startDate = rangeStart,
+						endDate = rangeEnd,
+					),
+					fromCache = FromCache.IF_HAVE,
+					maxAge = 60 * 60 * 1000,
+					additionalKey = user.id,
+				).first()
+			}
 		} catch (e: Exception) {
 			Log.e(TAG, "Failed to fetch timetable for element ${element.id}", e)
+			return
+		} ?: run {
+			Log.w(TAG, "Timetable fetch timed out for element ${element.id}")
 			return
 		}
 
