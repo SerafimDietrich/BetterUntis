@@ -298,7 +298,6 @@ class CalendarSyncManager @Inject constructor(
 
 		val events = mapper.mapPeriodsToEvents(
 			mergedPeriods = mergedPeriods,
-			originalPeriods = originalPeriods,
 			profileId = user.id,
 			calendarKey = desired.key,
 		)

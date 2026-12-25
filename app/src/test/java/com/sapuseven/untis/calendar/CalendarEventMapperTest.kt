@@ -79,7 +79,7 @@ class CalendarEventMapperTest {
 	@Test
 	fun title_regularLesson_noPrefix() {
 		val period = createPeriod()
-		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
+		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
 		assertThat(events[0].title, `is`("MATH - SM"))
 	}
@@ -87,7 +87,7 @@ class CalendarEventMapperTest {
 	@Test
 	fun title_cancelledLesson_hasPrefix() {
 		val period = createPeriod(states = listOf(PeriodState.CANCELLED))
-		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
+		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
 		assertThat(events[0].title, `is`("[Cancelled] MATH - SM"))
 	}
@@ -95,7 +95,7 @@ class CalendarEventMapperTest {
 	@Test
 	fun title_exam_hasPrefix() {
 		val period = createPeriod(states = listOf(PeriodState.EXAM))
-		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
+		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
 		assertThat(events[0].title, `is`("[Exam] MATH - SM"))
 	}
@@ -116,7 +116,7 @@ class CalendarEventMapperTest {
 			`is` = listOf(PeriodState.REGULAR),
 			homeWorks = null,
 		)
-		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
+		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
 		assertThat(events[0].title, `is`("MATH"))
 	}
@@ -124,7 +124,7 @@ class CalendarEventMapperTest {
 	@Test
 	fun location_roomShortName() {
 		val period = createPeriod()
-		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
+		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
 		assertThat(events[0].location, `is`("A101"))
 	}
@@ -132,7 +132,7 @@ class CalendarEventMapperTest {
 	@Test
 	fun description_containsTeacherAndClass() {
 		val period = createPeriod()
-		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
+		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
 		val description = events[0].description
 		assertThat(description.contains("Teacher: Teacher Long"), `is`(true))
@@ -142,7 +142,7 @@ class CalendarEventMapperTest {
 	@Test
 	fun description_cancelled_hasStatus() {
 		val period = createPeriod(states = listOf(PeriodState.CANCELLED))
-		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
+		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
 		assertThat(events[0].description.contains("Cancelled"), `is`(true))
 	}
@@ -150,7 +150,7 @@ class CalendarEventMapperTest {
 	@Test
 	fun description_exam_hasStatus() {
 		val period = createPeriod(states = listOf(PeriodState.EXAM))
-		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
+		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
 		assertThat(events[0].description.contains("Exam"), `is`(true))
 	}
@@ -158,35 +158,9 @@ class CalendarEventMapperTest {
 	@Test
 	fun description_containsInfoText() {
 		val period = createPeriod(info = "Room change")
-		val events = mapper.mapPeriodsToEvents(listOf(period), listOf(period), 1L, "cal1")
+		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
 		assertThat(events[0].description.contains("Room change"), `is`(true))
-	}
-
-	@Test
-	fun mergedPeriod_descriptionListsOriginalSegments() {
-		val original1 = createPeriod(
-			id = 1L,
-			start = LocalDateTime.of(2024, 1, 15, 8, 0),
-			end = LocalDateTime.of(2024, 1, 15, 8, 45),
-		)
-		val original2 = createPeriod(
-			id = 2L,
-			start = LocalDateTime.of(2024, 1, 15, 8, 45),
-			end = LocalDateTime.of(2024, 1, 15, 9, 30),
-		)
-		// Simulate a merged period spanning both
-		val merged = createPeriod(
-			id = 1L,
-			start = LocalDateTime.of(2024, 1, 15, 8, 0),
-			end = LocalDateTime.of(2024, 1, 15, 9, 30),
-		)
-
-		val events = mapper.mapPeriodsToEvents(listOf(merged), listOf(original1, original2), 1L, "cal1")
-
-		val description = events[0].description
-		assertThat(description.contains("08:00 - 08:45"), `is`(true))
-		assertThat(description.contains("08:45 - 09:30"), `is`(true))
 	}
 
 	@Test

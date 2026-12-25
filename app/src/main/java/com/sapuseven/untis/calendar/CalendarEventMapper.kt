@@ -8,15 +8,12 @@ import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.data.database.entities.HolidayEntity
 import com.sapuseven.untis.data.repository.ElementNameResolver
 import com.sapuseven.untis.models.PeriodItem
-import java.time.format.DateTimeFormatter
 
 class CalendarEventMapper(
 	private val context: Context,
 	private val nameResolver: ElementNameResolver,
 ) {
 	companion object {
-		private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
 		fun buildStableKey(profileId: Long, calendarKey: String, elementId: Long): String =
 			"${profileId}_${calendarKey}_$elementId"
 
@@ -26,15 +23,11 @@ class CalendarEventMapper(
 
 	fun mapPeriodsToEvents(
 		mergedPeriods: List<Period>,
-		originalPeriods: List<Period>,
 		profileId: Long,
 		calendarKey: String,
 	): List<CalendarEventData> {
 		return mergedPeriods.map { merged ->
-			val periodItem = PeriodItem(nameResolver, merged)
-			val originalSegments = findOriginalSegments(merged, originalPeriods)
-
-			mapSinglePeriodToEvent(periodItem, originalSegments, profileId, calendarKey)
+			mapSinglePeriodToEvent(PeriodItem(nameResolver, merged), profileId, calendarKey)
 		}
 	}
 
@@ -62,7 +55,6 @@ class CalendarEventMapper(
 
 	private fun mapSinglePeriodToEvent(
 		periodItem: PeriodItem,
-		originalSegments: List<Period>,
 		profileId: Long,
 		calendarKey: String,
 	): CalendarEventData {
@@ -70,7 +62,7 @@ class CalendarEventMapper(
 
 		val title = buildTitle(periodItem)
 		val location = buildLocation(periodItem)
-		val description = buildDescription(periodItem, originalSegments)
+		val description = buildDescription(periodItem)
 
 		return CalendarEventData(
 			stableKey = buildStableKey(profileId, calendarKey, period.id),
@@ -105,7 +97,7 @@ class CalendarEventMapper(
 		return periodItem.getShort(ElementType.ROOM)
 	}
 
-	private fun buildDescription(periodItem: PeriodItem, originalSegments: List<Period>): String {
+	private fun buildDescription(periodItem: PeriodItem): String {
 		val period = periodItem.originalPeriod
 		val lines = mutableListOf<String>()
 
@@ -119,12 +111,6 @@ class CalendarEventMapper(
 			lines.add(context.getString(R.string.calendar_sync_event_class, classLong))
 		}
 
-		if (originalSegments.size > 1) {
-			originalSegments.forEach { segment ->
-				lines.add("${segment.startDateTime.toLocalTime().format(TIME_FORMATTER)} - ${segment.endDateTime.toLocalTime().format(TIME_FORMATTER)}")
-			}
-		}
-
 		when {
 			periodItem.isCancelled() -> lines.add(context.getString(R.string.calendar_sync_event_status_cancelled))
 			periodItem.isExam() -> lines.add(context.getString(R.string.calendar_sync_event_status_exam))
@@ -136,15 +122,5 @@ class CalendarEventMapper(
 		}
 
 		return lines.joinToString("\n")
-	}
-
-	private fun findOriginalSegments(merged: Period, originals: List<Period>): List<Period> {
-		return originals.filter { original ->
-			val sameDay = original.startDateTime.toLocalDate() == merged.startDateTime.toLocalDate()
-			val withinRange = !original.startDateTime.isBefore(merged.startDateTime)
-					&& !original.endDateTime.isAfter(merged.endDateTime)
-			val equalsIgnoringTime = original.equalsIgnoreTime(merged)
-			sameDay && withinRange && equalsIgnoringTime
-		}.sortedBy { it.startDateTime }
 	}
 }
