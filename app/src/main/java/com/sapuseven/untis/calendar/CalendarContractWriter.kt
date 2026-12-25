@@ -12,6 +12,7 @@ import android.util.Log
 import com.sapuseven.untis.BuildConfig
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * All calls must go through a ContentProviderClient from the sync adapter and
@@ -189,17 +190,18 @@ class CalendarContractWriter(private val context: Context) {
 		val duplicateIds = mutableListOf<Long>()
 
 		events.forEach { event ->
+			val zone = if (event.allDay) ZoneOffset.UTC else ZoneId.systemDefault()
 			val values = ContentValues().apply {
 				put(CalendarContract.Events.CALENDAR_ID, calendarId)
 				put(CalendarContract.Events.TITLE, event.title)
 				put(CalendarContract.Events.DESCRIPTION, event.description)
 				put(CalendarContract.Events.EVENT_LOCATION, event.location)
 				put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
-				put(CalendarContract.Events.EVENT_TIMEZONE, ZoneId.systemDefault().id)
+				put(CalendarContract.Events.EVENT_TIMEZONE, zone.id)
 				put(CalendarContract.Events.HAS_ALARM, 0)
 				put(CalendarContract.Events.ORIGINAL_SYNC_ID, event.stableKey)
-				put(CalendarContract.Events.DTSTART, event.startTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-				put(CalendarContract.Events.DTEND, event.endTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+				put(CalendarContract.Events.DTSTART, event.startTime.atZone(zone).toInstant().toEpochMilli())
+				put(CalendarContract.Events.DTEND, event.endTime.atZone(zone).toInstant().toEpochMilli())
 			}
 
 			try {
