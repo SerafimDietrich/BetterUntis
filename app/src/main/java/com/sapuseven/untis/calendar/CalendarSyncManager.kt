@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.sapuseven.untis.R
 import com.sapuseven.untis.api.model.untis.enumeration.ElementType
+import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.api.model.untis.timetable.PeriodElement
 import com.sapuseven.untis.data.database.entities.User
 import com.sapuseven.untis.data.database.entities.UserDao
@@ -60,7 +61,8 @@ class CalendarSyncManager @Inject constructor(
 		private const val CHANNEL_ID_CALENDAR_SYNC_ERROR = "notifications.calendar_sync_error"
 		private const val PREFS_NAME = "calendar_sync_state"
 		private const val PREF_FAILURE_COUNT_PREFIX = "failures_"
-		private const val FETCH_TIMEOUT_MS = 60_000L
+		private const val FETCH_TIMEOUT_MS = 15_000L
+		private const val CACHE_MAX_AGE_MS = 60 * 60 * 1000L
 	}
 
 	private fun failureCount(profileId: Long): Int = prefs.getInt(PREF_FAILURE_COUNT_PREFIX + profileId, 0)
@@ -269,27 +271,9 @@ class CalendarSyncManager @Inject constructor(
 	) {
 		val element = desired.element ?: return
 
-		val originalPeriods = try {
-			withTimeoutOrNull(FETCH_TIMEOUT_MS) {
-				timetableRepository.timetableSource(user, notifyOnUpdate = false).get(
-					params = TimetableRepository.TimetableParams(
-						elementId = element.id,
-						elementType = element.type,
-						startDate = rangeStart,
-						endDate = rangeEnd,
-					),
-					fromCache = FromCache.IF_HAVE,
-					maxAge = 60 * 60 * 1000,
-					additionalKey = user.id,
-				).first()
-			}
-		} catch (e: Exception) {
-			Log.e(TAG, "Failed to fetch timetable for element ${element.id}", e)
-			return
-		} ?: run {
-			Log.w(TAG, "Timetable fetch timed out for element ${element.id}")
-			return
-		}
+		val originalPeriods = fetchTimetable(user, element, rangeStart, rangeEnd, CACHE_MAX_AGE_MS)
+			?: fetchTimetable(user, element, rangeStart, rangeEnd, Long.MAX_VALUE)
+			?: return
 
 		val mergedPeriods = PeriodMerger.mergePeriods(originalPeriods, user.timeGrid.days)
 
@@ -305,6 +289,36 @@ class CalendarSyncManager @Inject constructor(
 			rangeEnd.atStartOfDay().plusDays(1),
 			events
 		)
+	}
+
+	private suspend fun fetchTimetable(
+		user: User,
+		element: PeriodElement,
+		rangeStart: LocalDate,
+		rangeEnd: LocalDate,
+		maxAge: Long,
+	): List<Period>? {
+		return try {
+			withTimeoutOrNull(FETCH_TIMEOUT_MS) {
+				timetableRepository.timetableSource(user, notifyOnUpdate = false).get(
+					params = TimetableRepository.TimetableParams(
+						elementId = element.id,
+						elementType = element.type,
+						startDate = rangeStart,
+						endDate = rangeEnd,
+					),
+					fromCache = FromCache.IF_HAVE,
+					maxAge = maxAge,
+					additionalKey = user.id,
+				).first()
+			} ?: run {
+				Log.w(TAG, "Timetable fetch timed out for element ${element.id}")
+				null
+			}
+		} catch (e: Exception) {
+			Log.e(TAG, "Failed to fetch timetable for element ${element.id}", e)
+			null
+		}
 	}
 
 	private fun computeTimeRange(
