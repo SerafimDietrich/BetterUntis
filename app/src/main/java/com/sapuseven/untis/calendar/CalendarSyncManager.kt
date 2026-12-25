@@ -92,7 +92,6 @@ class CalendarSyncManager @Inject constructor(
 			val userSettings = userSettingsRepository.getSettings(profileId).first()
 
 			if (!userSettings.calendarSyncEnabled) {
-				Log.d(TAG, "Calendar sync disabled for profile $profileId, deleting account")
 				writer.deleteAccount(account)
 				clearFailureCount(profileId)
 				return
@@ -119,22 +118,17 @@ class CalendarSyncManager @Inject constructor(
 		account: Account,
 		provider: ContentProviderClient,
 	) {
-		Log.d(TAG, "syncProfile: user=${user.id} account=${account.name}")
 		val nameResolver = UserWithDataNameResolver(userWithData)
 		val mapper = CalendarEventMapper(context, nameResolver)
 
 		val (rangeStart, rangeEnd) = computeTimeRange(userSettings, userWithData)
-		Log.d(TAG, "syncProfile: range=$rangeStart to $rangeEnd")
 
 		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData)
-		Log.d(TAG, "syncProfile: desired calendars=${desiredCalendars.map { "${it.displayName}(${it.key})" }}")
 
 		val existingCalendars = writer.getCalendars(provider, account)
-		Log.d(TAG, "syncProfile: existing calendars=${existingCalendars.map { "${it.name}[key=${it.calendarKey}]" }}")
 		val desiredKeys = desiredCalendars.map { it.key }.toSet()
 		existingCalendars.forEach { existing ->
 			if (existing.calendarKey !in desiredKeys) {
-				Log.d(TAG, "syncProfile: deleting stale calendar ${existing.name} (key=${existing.calendarKey})")
 				writer.deleteCalendar(provider, existing.id)
 			}
 		}
@@ -222,14 +216,11 @@ class CalendarSyncManager @Inject constructor(
 		account: Account,
 		desired: DesiredCalendar,
 	): CalendarContractWriter.CalendarInfo? {
-		Log.d(TAG, "ensureCalendar: key=${desired.key} name=${desired.displayName}")
 		val existing = writer.findCalendarByKey(provider, account, desired.key)
 		if (existing != null) {
-			Log.d(TAG, "ensureCalendar: found existing calendar id=${existing.id}")
 			writer.updateCalendar(provider, existing.id, desired.displayName, desired.color)
 			return existing
 		}
-		Log.d(TAG, "ensureCalendar: creating new calendar")
 		val id = writer.createCalendar(provider, account, desired.displayName, desired.color, desired.key)
 		if (id == null) {
 			Log.e(TAG, "ensureCalendar: createCalendar returned null for ${desired.displayName}")
@@ -272,7 +263,6 @@ class CalendarSyncManager @Inject constructor(
 		rangeStart: LocalDate,
 		rangeEnd: LocalDate,
 	) {
-		Log.d(TAG, "syncCalendarEvents: calendarId=$calendarId element=${desired.element?.id}")
 		val element = desired.element ?: return
 
 		val originalPeriods = try {
@@ -300,7 +290,6 @@ class CalendarSyncManager @Inject constructor(
 			profileId = user.id,
 			calendarKey = desired.key,
 		)
-		Log.d(TAG, "syncCalendarEvents: mapped ${events.size} events from ${originalPeriods.size} periods")
 
 		writer.syncEvents(
 			provider, calendarId,
@@ -377,24 +366,20 @@ class CalendarSyncManager @Inject constructor(
 			CalendarContractWriter.AUTHORITY,
 			Bundle()
 		)
-		Log.d(TAG, "requestSync: requested sync for ${account.name}")
 	}
 
 	suspend fun onSettingsChanged(userId: Long) {
-		Log.d(TAG, "onSettingsChanged: userId=$userId")
 		val userWithData = userDao.getByIdWithData(userId) ?: run {
 			Log.w(TAG, "onSettingsChanged: user $userId not found")
 			return
 		}
 		val userSettings = userSettingsRepository.getSettings(userId).first()
-		Log.d(TAG, "onSettingsChanged: calendarSyncEnabled=${userSettings.calendarSyncEnabled}")
 
 		if (userSettings.calendarSyncEnabled) {
 			val account = ensureAccountForProfile(userWithData.user) ?: run {
 				Log.w(TAG, "onSettingsChanged: could not ensure account")
 				return
 			}
-			Log.d(TAG, "onSettingsChanged: account=${account.name} type=${account.type}")
 			val intervalMinutes = when (userSettings.calendarSyncInterval) {
 				CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_15 -> 15
 				CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_30 -> 30
@@ -403,10 +388,8 @@ class CalendarSyncManager @Inject constructor(
 				else -> 60
 			}
 			schedulePeriodicSync(account, intervalMinutes)
-			Log.d(TAG, "onSettingsChanged: scheduled periodic sync every $intervalMinutes min")
 			requestSync(userId)
 		} else {
-			Log.d(TAG, "onSettingsChanged: sync disabled, deleting account")
 			deleteAccountForProfile(userId)
 		}
 	}
