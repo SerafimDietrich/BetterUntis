@@ -39,7 +39,6 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 	val scope = rememberCoroutineScope()
 	var pendingEnable by remember { mutableStateOf(false) }
 
-	// Auto-enable sync after permissions are granted
 	LaunchedEffect(permissionsState.allPermissionsGranted) {
 		if (permissionsState.allPermissionsGranted && pendingEnable) {
 			viewModel.userSettingsRepository.updateSettings {

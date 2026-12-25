@@ -14,19 +14,8 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * Low-level writer for the Android CalendarContract provider.
- * Handles account, calendar, and event CRUD operations.
- *
- * IMPORTANT: All calendar/event writes MUST go through a ContentProviderClient
- * obtained from the sync adapter (onPerformSync). The CalendarContract provider
- * rejects direct ContentResolver writes with "Only sync adapters may write to
- * account_name".
- *
- * Stable keys:
- * - Calendars: mapped via SharedPreferences (calendarId → calendarKey)
- * - Events: stored in Events.ORIGINAL_SYNC_ID (stable key from CalendarEventData)
- *
- * All calendars and events are created read-only (CAL_ACCESS_READ).
+ * All writes must go through a ContentProviderClient from the sync adapter.
+ * Direct ContentResolver writes are rejected by CalendarContract.
  */
 class CalendarContractWriter(private val context: Context) {
 
@@ -41,7 +30,6 @@ class CalendarContractWriter(private val context: Context) {
 	private val accountManager: AccountManager = AccountManager.get(context)
 	private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-	// ---------- Accounts ----------
 
 	fun getAccount(profileId: Long, profileName: String): Account? {
 		return accountManager.getAccountsByType(ACCOUNT_TYPE)
@@ -58,10 +46,6 @@ class CalendarContractWriter(private val context: Context) {
 	}
 
 	fun deleteAccount(account: Account) {
-		// Note: SharedPreferences calendar key mappings are not cleaned up here
-		// because getCalendars requires a ContentProviderClient which is not
-		// available when deleting an account from the app. Orphaned entries
-		// are harmless (keyed by calendar ID, overwritten on recreation).
 		accountManager.removeAccountExplicitly(account)
 	}
 
@@ -70,7 +54,6 @@ class CalendarContractWriter(private val context: Context) {
 
 	private fun buildAccountName(profileName: String): String = "BetterUntis: $profileName"
 
-	// ---------- Calendar key mapping (SharedPreferences) ----------
 
 	private fun storeCalendarKey(calendarId: Long, calendarKey: String) {
 		prefs.edit().putString(PREF_CALENDAR_KEY_PREFIX + calendarId, calendarKey).apply()
@@ -87,7 +70,6 @@ class CalendarContractWriter(private val context: Context) {
 		return getCalendars(provider, account).firstOrNull { getCalendarKey(it.id) == calendarKey }
 	}
 
-	// ---------- Calendars ----------
 
 	data class CalendarInfo(
 		val id: Long,
@@ -190,7 +172,6 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	// ---------- Events ----------
 
 	data class ExistingEvent(
 		val id: Long,

@@ -12,10 +12,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/**
- * Maps Untis timetable periods and holidays to [CalendarEventData] objects.
- * Follows the exact title/description/location rules from the feature spec.
- */
 class CalendarEventMapper(
 	private val context: Context,
 	private val nameResolver: ElementNameResolver,
@@ -30,14 +26,6 @@ class CalendarEventMapper(
 			"${profileId}_${elementType.id}_${elementId}"
 	}
 
-	/**
-	 * Maps a list of (already merged) periods to calendar events.
-	 *
-	 * @param mergedPeriods The periods after merging (as shown in the timetable view)
-	 * @param originalPeriods The periods before merging, used to list original time segments
-	 * @param profileId The Untis profile (user) ID
-	 * @param calendarKey The calendar identifier for the timetable element
-	 */
 	fun mapPeriodsToEvents(
 		mergedPeriods: List<Period>,
 		originalPeriods: List<Period>,
@@ -52,7 +40,6 @@ class CalendarEventMapper(
 		}
 	}
 
-	/** Maps a holiday to an all-day calendar event. */
 	fun mapHolidayToEvent(
 		holiday: HolidayEntity,
 		profileId: Long,
@@ -62,7 +49,6 @@ class CalendarEventMapper(
 		val endDate = holiday.endDate ?: startDate
 
 		val startDateTime = startDate.atStartOfDay()
-		// CalendarContract all-day events use an exclusive end date
 		val endDateTime = endDate.plusDays(1).atStartOfDay()
 
 		return CalendarEventData(
@@ -127,32 +113,27 @@ class CalendarEventMapper(
 		val period = periodItem.originalPeriod
 		val lines = mutableListOf<String>()
 
-		// Teacher long name(s)
 		val teacherLong = periodItem.getLong(ElementType.TEACHER)
 		if (teacherLong.isNotBlank() && teacherLong != PeriodItem.ELEMENT_NAME_UNKNOWN) {
 			lines.add(context.getString(R.string.calendar_sync_event_teacher, teacherLong))
 		}
 
-		// Class long name(s)
 		val classLong = periodItem.getLong(ElementType.CLASS)
 		if (classLong.isNotBlank() && classLong != PeriodItem.ELEMENT_NAME_UNKNOWN) {
 			lines.add(context.getString(R.string.calendar_sync_event_class, classLong))
 		}
 
-		// Original time segments for merged lessons
 		if (originalSegments.size > 1) {
 			originalSegments.forEach { segment ->
 				lines.add("${segment.startDateTime.toLocalTime().format(TIME_FORMATTER)} - ${segment.endDateTime.toLocalTime().format(TIME_FORMATTER)}")
 			}
 		}
 
-		// Status
 		when {
 			periodItem.isCancelled() -> lines.add(context.getString(R.string.calendar_sync_event_status_cancelled))
 			periodItem.isExam() -> lines.add(context.getString(R.string.calendar_sync_event_status_exam))
 		}
 
-		// Untis info/message text
 		val info = period.text.info
 		if (info.isNotBlank()) {
 			lines.add(info)
@@ -161,11 +142,6 @@ class CalendarEventMapper(
 		return lines.joinToString("\n")
 	}
 
-	/**
-	 * Finds the original (unmerged) periods that were merged into the given merged period.
-	 * A original period belongs to a merged period if it is on the same day, its time range
-	 * falls within the merged period's range, and it equals the merged period ignoring time.
-	 */
 	private fun findOriginalSegments(merged: Period, originals: List<Period>): List<Period> {
 		return originals.filter { original ->
 			val sameDay = original.startDateTime.toLocalDate() == merged.startDateTime.toLocalDate()

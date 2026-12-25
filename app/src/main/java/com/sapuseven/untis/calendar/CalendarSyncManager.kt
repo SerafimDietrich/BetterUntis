@@ -28,14 +28,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Orchestrates calendar synchronization for all BetterUntis profiles.
- *
- * ALL calendar/event writes MUST go through a ContentProviderClient obtained
- * from the sync adapter. Direct ContentResolver writes are rejected by the
- * CalendarContract provider ("Only sync adapters may write to account_name").
- *
- * The app triggers syncs via ContentResolver.requestSync(); the sync adapter
- * receives a ContentProviderClient and performs all writes through it.
+ * All calendar/event writes must go through a ContentProviderClient from the
+ * sync adapter. Direct ContentResolver writes are rejected by CalendarContract
+ * ("Only sync adapters may write to account_name"). The app triggers syncs via
+ * ContentResolver.requestSync(); the sync adapter performs writes.
  */
 @Singleton
 class CalendarSyncManager @Inject constructor(
@@ -46,7 +42,6 @@ class CalendarSyncManager @Inject constructor(
 ) {
 	private val writer = CalendarContractWriter(context)
 
-	/** Tracks consecutive sync failures per profile. Reset on success. */
 	private val failureCounts = ConcurrentHashMap<Long, Int>()
 
 	companion object {
@@ -55,10 +50,6 @@ class CalendarSyncManager @Inject constructor(
 		private const val CHANNEL_ID_CALENDAR_SYNC_ERROR = "notifications.calendar_sync_error"
 	}
 
-	/**
-	 * Entry point called by [CalendarSyncAdapter]. Syncs a single account (profile).
-	 * All writes go through the provided [provider] (sync adapter context).
-	 */
 	suspend fun performSync(account: Account, result: SyncResult, provider: ContentProviderClient) {
 		if (!CalendarPermissions.hasPermissions(context)) {
 			Log.w(TAG, "Calendar permissions not granted, skipping sync")
@@ -89,7 +80,7 @@ class CalendarSyncManager @Inject constructor(
 			}
 
 			syncProfile(userWithData.user, userWithData, userSettings, account, provider)
-			failureCounts.remove(profileId) // Reset on success
+			failureCounts.remove(profileId)
 			result.stats.numUpdates = 1
 		} catch (e: Exception) {
 			Log.e(TAG, "Sync failed for account ${account.name}", e)
@@ -102,9 +93,6 @@ class CalendarSyncManager @Inject constructor(
 		}
 	}
 
-	/**
-	 * Full sync of a single profile. All writes go through [provider].
-	 */
 	private suspend fun syncProfile(
 		user: User,
 		userWithData: UserWithData,
@@ -122,7 +110,6 @@ class CalendarSyncManager @Inject constructor(
 		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData)
 		Log.d(TAG, "syncProfile: desired calendars=${desiredCalendars.map { "${it.displayName}(${it.key})" }}")
 
-		// Reconcile calendars: delete stale ones (matched by stable calendar key)
 		val existingCalendars = writer.getCalendars(provider, account)
 		Log.d(TAG, "syncProfile: existing calendars=${existingCalendars.map { "${it.name}[key=${it.calendarKey}]" }}")
 		val desiredKeys = desiredCalendars.map { it.key }.toSet()
@@ -133,7 +120,6 @@ class CalendarSyncManager @Inject constructor(
 			}
 		}
 
-		// For each desired calendar, ensure it exists and sync its events
 		desiredCalendars.forEach { desired ->
 			val calendar = ensureCalendar(provider, account, desired)
 			if (calendar != null) {
@@ -183,7 +169,6 @@ class CalendarSyncManager @Inject constructor(
 			))
 		}
 
-		// Bookmark timetables: iterate bookmarks, look up config from calendarSyncBookmarks
 		val bookmarkConfigs = userSettings.calendarSyncBookmarksList.associateBy { it.element }
 		userSettings.bookmarksList.forEach { bookmark ->
 			val element = bookmark.toPeriodElement() ?: return@forEach
@@ -202,7 +187,6 @@ class CalendarSyncManager @Inject constructor(
 			}
 		}
 
-		// Holidays calendar
 		result.add(DesiredCalendar(
 			key = "${user.id}_holidays",
 			element = null,
@@ -362,15 +346,6 @@ class CalendarSyncManager @Inject constructor(
 		} ?: 0xFF2196F3.toInt()
 	}
 
-	// ---------- Public API for app-initiated actions ----------
-	// These methods do NOT write to the calendar provider directly.
-	// Instead, they trigger a sync via ContentResolver.requestSync(),
-	// which routes through the sync adapter (which has write access).
-
-	/**
-	 * Ensures an Android account exists for the given profile.
-	 * Account creation via AccountManager does NOT require sync adapter context.
-	 */
 	suspend fun ensureAccountForProfile(user: User): Account? {
 		if (!CalendarPermissions.hasPermissions(context)) {
 			Log.w(TAG, "Calendar permissions not granted, cannot create account for profile ${user.id}")
@@ -380,20 +355,12 @@ class CalendarSyncManager @Inject constructor(
 		return existing ?: writer.createAccount(user.id, user.getDisplayedName(context))
 	}
 
-	/**
-	 * Deletes the Android account. AccountManager.removeAccountExplicitly
-	 * does NOT require sync adapter context.
-	 */
 	fun deleteAccountForProfile(profileId: Long) {
 		writer.getAllAccounts().firstOrNull { writer.getProfileId(it) == profileId }?.let {
 			writer.deleteAccount(it)
 		}
 	}
 
-	/**
-	 * Triggers an immediate sync for a profile via the sync framework.
-	 * The sync adapter performs all writes through its ContentProviderClient.
-	 */
 	fun requestSync(userId: Long) {
 		val account = writer.getAllAccounts().firstOrNull { writer.getProfileId(it) == userId } ?: run {
 			Log.w(TAG, "requestSync: no account found for profile $userId")
@@ -407,10 +374,6 @@ class CalendarSyncManager @Inject constructor(
 		Log.d(TAG, "requestSync: requested sync for ${account.name}")
 	}
 
-	/**
-	 * Called when calendar sync settings change for a profile.
-	 * Creates/removes the account, reschedules periodic sync, and triggers a sync.
-	 */
 	suspend fun onSettingsChanged(userId: Long) {
 		Log.d(TAG, "onSettingsChanged: userId=$userId")
 		val userWithData = userDao.getByIdWithData(userId) ?: run {
@@ -442,9 +405,6 @@ class CalendarSyncManager @Inject constructor(
 		}
 	}
 
-	/**
-	 * Schedules periodic sync for an account based on the user's interval setting.
-	 */
 	fun schedulePeriodicSync(account: Account, intervalMinutes: Int) {
 		val intervalMillis = intervalMinutes * 60 * 1000L
 		android.content.ContentResolver.setSyncAutomatically(account, CalendarContractWriter.AUTHORITY, true)

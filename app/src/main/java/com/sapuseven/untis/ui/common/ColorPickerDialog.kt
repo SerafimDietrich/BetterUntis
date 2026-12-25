@@ -19,9 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sapuseven.untis.R
 
-/**
- * Simple color picker dialog with preset colors.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColorPickerDialog(
@@ -53,7 +50,6 @@ fun ColorPickerDialog(
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 				verticalArrangement = Arrangement.spacedBy(8.dp),
 			) {
-				// Default (no color) option
 				Box(
 					modifier = Modifier
 						.size(48.dp)

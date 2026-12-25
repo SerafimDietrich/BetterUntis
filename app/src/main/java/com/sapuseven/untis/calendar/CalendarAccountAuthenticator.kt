@@ -3,16 +3,9 @@ package com.sapuseven.untis.calendar
 import android.accounts.AbstractAccountAuthenticator
 import android.accounts.Account
 import android.accounts.AccountAuthenticatorResponse
-import android.accounts.NetworkErrorException
 import android.content.Context
 import android.os.Bundle
 
-/**
- * Authenticator for BetterUntis calendar accounts.
- * Accounts are created internally by the app; this authenticator
- * primarily serves to register the account type with the system
- * so sync adapters can attach to it.
- */
 class CalendarAccountAuthenticator(context: Context) : AbstractAccountAuthenticator(context) {
 
 	override fun editProperties(response: AccountAuthenticatorResponse, accountType: String): Bundle? = null

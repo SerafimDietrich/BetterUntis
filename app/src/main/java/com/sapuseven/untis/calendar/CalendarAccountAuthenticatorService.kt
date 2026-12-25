@@ -4,7 +4,6 @@ import android.app.Service
 import android.content.Intent
 import android.os.IBinder
 
-/** Service that exposes [CalendarAccountAuthenticator] to the Android AccountManager. */
 class CalendarAccountAuthenticatorService : Service() {
 	private lateinit var authenticator: CalendarAccountAuthenticator
 

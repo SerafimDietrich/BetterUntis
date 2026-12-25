@@ -13,12 +13,6 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
-/**
- * Sync adapter for BetterUntis calendar accounts.
- * Instantiated by the Android framework via reflection.
- * The provider (ContentProviderClient) passed to onPerformSync is the
- * sync-adapter context required for all CalendarContract writes.
- */
 class CalendarSyncAdapter(
 	context: Context,
 	autoInitialize: Boolean,

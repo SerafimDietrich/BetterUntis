@@ -5,10 +5,6 @@ import com.sapuseven.untis.data.database.entities.UserWithData
 import com.sapuseven.untis.data.repository.ElementNameResolver
 import com.sapuseven.untis.models.PeriodItem.Companion.ELEMENT_NAME_UNKNOWN
 
-/**
- * Resolves element names from a specific user's master data.
- * Lightweight alternative to [MasterDataRepository] for arbitrary users.
- */
 class UserWithDataNameResolver(
 	private val userData: UserWithData,
 ) : ElementNameResolver {

@@ -7,9 +7,6 @@ import android.content.pm.PackageManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
-/**
- * Helper for checking and requesting calendar permissions.
- */
 object CalendarPermissions {
 	val REQUIRED_PERMISSIONS = arrayOf(
 		Manifest.permission.READ_CALENDAR,

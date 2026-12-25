@@ -40,7 +40,6 @@ fun CalendarSyncBookmarksList(viewModel: SettingsScreenViewModel) {
 
 	val bookmarks = settings.bookmarksList
 
-	// Clean up orphaned calendarSyncBookmarks (bookmarks that were removed)
 	LaunchedEffect(bookmarks, settings.calendarSyncBookmarksList) {
 		val bookmarkSet = bookmarks.toSet()
 		val orphaned = settings.calendarSyncBookmarksList.filter { it.element !in bookmarkSet }
@@ -145,9 +144,6 @@ private fun BookmarkRow(
 	}
 }
 
-/**
- * Adds or updates a CalendarSyncBookmark entry in the settings builder.
- */
 private fun UserSettings.Builder.updateCalendarSyncBookmark(
 	element: TimetableElement,
 	enabled: Boolean,
@@ -174,9 +170,6 @@ private fun UserSettings.Builder.updateCalendarSyncBookmark(
 	}
 }
 
-/**
- * Removes a CalendarSyncBookmark entry from the settings builder.
- */
 private fun UserSettings.Builder.removeCalendarSyncBookmark(bookmark: CalendarSyncBookmark) {
 	val index = calendarSyncBookmarksList.indexOfFirst { it.element == bookmark.element }
 	if (index >= 0) {
