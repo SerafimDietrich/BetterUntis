@@ -22,6 +22,7 @@ import com.sapuseven.untis.ui.preferences.toPeriodElement
 import crocodile8.universal_cache.FromCache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -84,7 +85,7 @@ class CalendarSyncManager @Inject constructor(
 			result.stats.numUpdates = 1
 		} catch (e: Exception) {
 			Log.e(TAG, "Sync failed for account ${account.name}", e)
-			result.stats.numIoExceptions = 1
+			if (e is IOException) result.stats.numIoExceptions = 1
 
 			val count = failureCounts.merge(profileId, 1, Int::plus) ?: 1
 			if (count >= MAX_CONSECUTIVE_FAILURES) {
