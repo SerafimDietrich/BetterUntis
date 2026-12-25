@@ -141,7 +141,7 @@ class CalendarSyncManager @Inject constructor(
 					CalendarType.HOLIDAYS -> syncHolidays(
 						user, userWithData, mapper, provider, calendar.id, desired, rangeStart, rangeEnd
 					)
-					CalendarType.PERSONAL, CalendarType.FAVORITE -> syncCalendarEvents(
+					CalendarType.PERSONAL, CalendarType.BOOKMARK -> syncCalendarEvents(
 						user, userWithData, mapper, provider,
 						calendar.id, desired, rangeStart, rangeEnd
 					)
@@ -150,7 +150,7 @@ class CalendarSyncManager @Inject constructor(
 		}
 	}
 
-	private enum class CalendarType { PERSONAL, FAVORITE, HOLIDAYS }
+	private enum class CalendarType { PERSONAL, BOOKMARK, HOLIDAYS }
 
 	private data class DesiredCalendar(
 		val key: String,
@@ -183,11 +183,11 @@ class CalendarSyncManager @Inject constructor(
 			))
 		}
 
-		// Favorite timetables: iterate bookmarks, look up config from calendarSyncFavorites
-		val favoriteConfigs = userSettings.calendarSyncFavoritesList.associateBy { it.element }
+		// Bookmark timetables: iterate bookmarks, look up config from calendarSyncBookmarks
+		val bookmarkConfigs = userSettings.calendarSyncBookmarksList.associateBy { it.element }
 		userSettings.bookmarksList.forEach { bookmark ->
 			val element = bookmark.toPeriodElement() ?: return@forEach
-			val config = favoriteConfigs[bookmark]
+			val config = bookmarkConfigs[bookmark]
 			val enabled = config?.enabled ?: true
 			if (enabled) {
 				val elementLongName = resolveElementLongName(userWithData, element)
@@ -197,7 +197,7 @@ class CalendarSyncManager @Inject constructor(
 					displayName = context.getString(R.string.calendar_sync_calendar_name, elementLongName, profileShortName),
 					color = config?.color?.takeIf { it != 0 }
 						?: resolveDefaultColor(userWithData, element),
-					type = CalendarType.FAVORITE,
+					type = CalendarType.BOOKMARK,
 				))
 			}
 		}

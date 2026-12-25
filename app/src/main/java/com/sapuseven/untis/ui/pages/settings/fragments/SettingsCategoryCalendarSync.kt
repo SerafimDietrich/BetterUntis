@@ -135,7 +135,7 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 		)
 	}
 
-	PreferenceGroup(stringResource(id = R.string.calendar_sync_favorites)) {
-		CalendarSyncFavoritesList(viewModel)
+	PreferenceGroup(stringResource(id = R.string.calendar_sync_bookmarks)) {
+		CalendarSyncBookmarksList(viewModel)
 	}
 }

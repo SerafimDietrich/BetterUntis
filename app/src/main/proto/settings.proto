@@ -38,7 +38,7 @@ enum CalendarSyncTimeRange {
   CALENDAR_SYNC_RANGE_SCHOOL_YEAR = 4;
 }
 
-message CalendarSyncFavorite {
+message CalendarSyncBookmark {
   TimetableElement element = 1;
   bool enabled = 2 [default = true];
   uint32 color = 3;
@@ -103,7 +103,7 @@ message UserSettings {
   uint32 calendarSyncPersonalColor = 59;
   CalendarSyncInterval calendarSyncInterval = 60 [default = CALENDAR_SYNC_INTERVAL_60];
   CalendarSyncTimeRange calendarSyncTimeRange = 61 [default = CALENDAR_SYNC_RANGE_4_WEEKS];
-  repeated CalendarSyncFavorite calendarSyncFavorites = 62;
+  repeated CalendarSyncBookmark calendarSyncBookmarks = 62;
 }
 
 message GlobalSettings {

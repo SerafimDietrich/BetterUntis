@@ -24,7 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ElementItem
 import com.sapuseven.untis.R
 import com.sapuseven.untis.api.model.untis.timetable.PeriodElement
-import com.sapuseven.untis.data.settings.model.CalendarSyncFavorite
+import com.sapuseven.untis.data.settings.model.CalendarSyncBookmark
 import com.sapuseven.untis.data.settings.model.TimetableElement
 import com.sapuseven.untis.data.settings.model.UserSettings
 import com.sapuseven.untis.ui.common.ColorPickerDialog
@@ -33,21 +33,21 @@ import com.sapuseven.untis.ui.preferences.toPeriodElement
 import kotlinx.coroutines.launch
 
 @Composable
-fun CalendarSyncFavoritesList(viewModel: SettingsScreenViewModel) {
+fun CalendarSyncBookmarksList(viewModel: SettingsScreenViewModel) {
 	val scope = rememberCoroutineScope()
 	val settings by viewModel.userSettingsRepository.getSettings().collectAsStateWithLifecycle(initialValue = UserSettings.getDefaultInstance())
 	val masterDataRepository = viewModel.masterDataRepository
 
 	val bookmarks = settings.bookmarksList
 
-	// Clean up orphaned calendarSyncFavorites (bookmarks that were removed)
-	LaunchedEffect(bookmarks, settings.calendarSyncFavoritesList) {
+	// Clean up orphaned calendarSyncBookmarks (bookmarks that were removed)
+	LaunchedEffect(bookmarks, settings.calendarSyncBookmarksList) {
 		val bookmarkSet = bookmarks.toSet()
-		val orphaned = settings.calendarSyncFavoritesList.filter { it.element !in bookmarkSet }
+		val orphaned = settings.calendarSyncBookmarksList.filter { it.element !in bookmarkSet }
 		if (orphaned.isNotEmpty()) {
 			scope.launch {
 				viewModel.userSettingsRepository.updateSettings {
-					orphaned.forEach { removeCalendarSyncFavorites(it) }
+					orphaned.forEach { removeCalendarSyncBookmark(it) }
 				}
 			}
 		}
@@ -55,22 +55,22 @@ fun CalendarSyncFavoritesList(viewModel: SettingsScreenViewModel) {
 
 	if (bookmarks.isEmpty()) {
 		Text(
-			text = stringResource(R.string.calendar_sync_no_favorites),
+			text = stringResource(R.string.calendar_sync_no_bookmarks),
 			modifier = Modifier.padding(16.dp)
 		)
 		return
 	}
 
-	val favoriteConfigs = settings.calendarSyncFavoritesList.associateBy { it.element }
+	val bookmarkConfigs = settings.calendarSyncBookmarksList.associateBy { it.element }
 
 	bookmarks.forEach { bookmark ->
 		val element = bookmark.toPeriodElement()
 		if (element != null) {
-			val config = favoriteConfigs[bookmark]
+			val config = bookmarkConfigs[bookmark]
 			val enabled = config?.enabled ?: true
 			val color = config?.color ?: 0
 
-			FavoriteRow(
+			BookmarkRow(
 				element = element,
 				enabled = enabled,
 				color = color,
@@ -78,7 +78,7 @@ fun CalendarSyncFavoritesList(viewModel: SettingsScreenViewModel) {
 				onEnabledChange = { newEnabled ->
 					scope.launch {
 						viewModel.userSettingsRepository.updateSettings {
-							updateCalendarSyncFavorite(bookmark, newEnabled, color)
+							updateCalendarSyncBookmark(bookmark, newEnabled, color)
 						}
 						viewModel.onCalendarSyncSettingsChanged()
 					}
@@ -86,7 +86,7 @@ fun CalendarSyncFavoritesList(viewModel: SettingsScreenViewModel) {
 				onColorChange = { newColor ->
 					scope.launch {
 						viewModel.userSettingsRepository.updateSettings {
-							updateCalendarSyncFavorite(bookmark, enabled, newColor ?: 0)
+							updateCalendarSyncBookmark(bookmark, enabled, newColor ?: 0)
 						}
 						viewModel.onCalendarSyncSettingsChanged()
 					}
@@ -97,7 +97,7 @@ fun CalendarSyncFavoritesList(viewModel: SettingsScreenViewModel) {
 }
 
 @Composable
-private fun FavoriteRow(
+private fun BookmarkRow(
 	element: PeriodElement,
 	enabled: Boolean,
 	color: Int,
@@ -146,26 +146,26 @@ private fun FavoriteRow(
 }
 
 /**
- * Adds or updates a CalendarSyncFavorite entry in the settings builder.
+ * Adds or updates a CalendarSyncBookmark entry in the settings builder.
  */
-private fun UserSettings.Builder.updateCalendarSyncFavorite(
+private fun UserSettings.Builder.updateCalendarSyncBookmark(
 	element: TimetableElement,
 	enabled: Boolean,
 	color: Int,
 ) {
-	val existingIndex = calendarSyncFavoritesList.indexOfFirst { it.element == element }
+	val existingIndex = calendarSyncBookmarksList.indexOfFirst { it.element == element }
 	if (existingIndex >= 0) {
-		val existing = getCalendarSyncFavorites(existingIndex)
-		setCalendarSyncFavorites(
+		val existing = getCalendarSyncBookmarks(existingIndex)
+		setCalendarSyncBookmarks(
 			existingIndex,
-			CalendarSyncFavorite.newBuilder(existing)
+			CalendarSyncBookmark.newBuilder(existing)
 				.setEnabled(enabled)
 				.setColor(color)
 				.build()
 		)
 	} else {
-		addCalendarSyncFavorites(
-			CalendarSyncFavorite.newBuilder()
+		addCalendarSyncBookmarks(
+			CalendarSyncBookmark.newBuilder()
 				.setElement(element)
 				.setEnabled(enabled)
 				.setColor(color)
@@ -175,11 +175,11 @@ private fun UserSettings.Builder.updateCalendarSyncFavorite(
 }
 
 /**
- * Removes a CalendarSyncFavorite entry from the settings builder.
+ * Removes a CalendarSyncBookmark entry from the settings builder.
  */
-private fun UserSettings.Builder.removeCalendarSyncFavorites(favorite: CalendarSyncFavorite) {
-	val index = calendarSyncFavoritesList.indexOfFirst { it.element == favorite.element }
+private fun UserSettings.Builder.removeCalendarSyncBookmark(bookmark: CalendarSyncBookmark) {
+	val index = calendarSyncBookmarksList.indexOfFirst { it.element == bookmark.element }
 	if (index >= 0) {
-		removeCalendarSyncFavorites(index)
+		removeCalendarSyncBookmark(index)
 	}
 }
