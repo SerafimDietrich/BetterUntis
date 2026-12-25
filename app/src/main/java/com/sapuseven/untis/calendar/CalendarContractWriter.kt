@@ -46,13 +46,7 @@ class CalendarContractWriter(private val context: Context) {
 	}
 
 	fun deleteAccount(account: Account) {
-		accountManager.removeAccountAsUser(account, null, null) { future ->
-			try {
-				future.get()
-			} catch (e: Exception) {
-				Log.w(TAG, "Failed to remove account ${account.name}", e)
-			}
-		}
+		accountManager.removeAccountExplicitly(account)
 	}
 
 	fun getProfileId(account: Account): Long? =
