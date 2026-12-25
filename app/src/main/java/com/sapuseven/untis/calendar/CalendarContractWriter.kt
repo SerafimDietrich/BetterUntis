@@ -196,7 +196,6 @@ class CalendarContractWriter(private val context: Context) {
 				put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
 				put(CalendarContract.Events.EVENT_TIMEZONE, ZoneId.systemDefault().id)
 				put(CalendarContract.Events.HAS_ALARM, 0)
-				put(CalendarContract.Events.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_READ)
 				put(CalendarContract.Events.ORIGINAL_SYNC_ID, event.stableKey)
 				put(CalendarContract.Events.DTSTART, event.startTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
 				put(CalendarContract.Events.DTEND, event.endTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
