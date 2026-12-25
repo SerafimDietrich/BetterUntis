@@ -235,17 +235,11 @@ class CalendarSyncManager @Inject constructor(
 				&& !event.startTime.toLocalDate().isAfter(rangeEnd)
 		}
 
-		val keptStableKeys = mutableSetOf<String>()
-		holidayEvents.forEach { event ->
-			keptStableKeys.add(event.stableKey)
-			writer.upsertEvent(provider, calendarId, event)
-		}
-
-		writer.deleteEventsInRange(
+		writer.syncEvents(
 			provider, calendarId,
 			rangeStart.atStartOfDay(),
 			rangeEnd.atStartOfDay().plusDays(1),
-			keptStableKeys
+			holidayEvents
 		)
 	}
 
@@ -289,18 +283,11 @@ class CalendarSyncManager @Inject constructor(
 		)
 		Log.d(TAG, "syncCalendarEvents: mapped ${events.size} events from ${originalPeriods.size} periods")
 
-		val keptStableKeys = mutableSetOf<String>()
-		events.forEach { event ->
-			keptStableKeys.add(event.stableKey)
-			writer.upsertEvent(provider, calendarId, event)
-		}
-		Log.d(TAG, "syncCalendarEvents: upserted ${events.size} events")
-
-		writer.deleteEventsInRange(
+		writer.syncEvents(
 			provider, calendarId,
 			rangeStart.atStartOfDay(),
 			rangeEnd.atStartOfDay().plusDays(1),
-			keptStableKeys
+			events
 		)
 	}
 

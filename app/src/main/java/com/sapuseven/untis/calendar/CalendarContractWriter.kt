@@ -173,21 +173,60 @@ class CalendarContractWriter(private val context: Context) {
 	}
 
 
-	data class ExistingEvent(
+	private data class ExistingEvent(
 		val id: Long,
 		val stableKey: String?,
-		val startTime: LocalDateTime,
-		val endTime: LocalDateTime,
-		val allDay: Boolean,
 	)
 
-	fun getExistingEvents(provider: ContentProviderClient, calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime): List<ExistingEvent> {
+	fun syncEvents(
+		provider: ContentProviderClient,
+		calendarId: Long,
+		startTime: LocalDateTime,
+		endTime: LocalDateTime,
+		events: List<CalendarEventData>,
+	) {
+		val existingEvents = getExistingEvents(provider, calendarId, startTime, endTime)
+		val existingByKey = existingEvents.filter { it.stableKey != null }.associateBy { it.stableKey }
+		val keptStableKeys = events.mapTo(mutableSetOf()) { it.stableKey }
+
+		events.forEach { event ->
+			val values = ContentValues().apply {
+				put(CalendarContract.Events.CALENDAR_ID, calendarId)
+				put(CalendarContract.Events.TITLE, event.title)
+				put(CalendarContract.Events.DESCRIPTION, event.description)
+				put(CalendarContract.Events.EVENT_LOCATION, event.location)
+				put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
+				put(CalendarContract.Events.EVENT_TIMEZONE, ZoneId.systemDefault().id)
+				put(CalendarContract.Events.HAS_ALARM, 0)
+				put(CalendarContract.Events.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_READ)
+				put(CalendarContract.Events.ORIGINAL_SYNC_ID, event.stableKey)
+				put(CalendarContract.Events.DTSTART, event.startTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+				put(CalendarContract.Events.DTEND, event.endTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+			}
+
+			try {
+				val existing = existingByKey[event.stableKey]
+				if (existing != null) {
+					provider.update(
+						ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, existing.id),
+						values, null, null
+					)
+				} else {
+					provider.insert(CalendarContract.Events.CONTENT_URI, values)
+				}
+			} catch (e: Exception) {
+				Log.e(TAG, "Failed to upsert event: ${event.title}", e)
+			}
+		}
+
+		existingEvents.filter { it.stableKey !in keptStableKeys }
+			.forEach { deleteEvent(provider, it.id) }
+	}
+
+	private fun getExistingEvents(provider: ContentProviderClient, calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime): List<ExistingEvent> {
 		val projection = arrayOf(
 			CalendarContract.Events._ID,
 			CalendarContract.Events.ORIGINAL_SYNC_ID,
-			CalendarContract.Events.DTSTART,
-			CalendarContract.Events.DTEND,
-			CalendarContract.Events.ALL_DAY,
 		)
 		val selection = "${CalendarContract.Events.CALENDAR_ID} = ? AND ${CalendarContract.Events.DTSTART} <= ? AND ${CalendarContract.Events.DTEND} >= ?"
 		val selectionArgs = arrayOf(
@@ -203,20 +242,9 @@ class CalendarContractWriter(private val context: Context) {
 			)?.use { cursor ->
 				buildList {
 					while (cursor.moveToNext()) {
-						val startMillis = cursor.getLong(2)
-						val endMillis = cursor.getLong(3)
 						add(ExistingEvent(
 							id = cursor.getLong(0),
 							stableKey = cursor.getString(1),
-							startTime = LocalDateTime.ofInstant(
-								java.time.Instant.ofEpochMilli(startMillis),
-								ZoneId.systemDefault()
-							),
-							endTime = LocalDateTime.ofInstant(
-								java.time.Instant.ofEpochMilli(endMillis),
-								ZoneId.systemDefault()
-							),
-							allDay = cursor.getInt(4) == 1,
 						))
 					}
 				}
@@ -227,41 +255,7 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	fun upsertEvent(provider: ContentProviderClient, calendarId: Long, event: CalendarEventData): Long? {
-		val values = ContentValues().apply {
-			put(CalendarContract.Events.CALENDAR_ID, calendarId)
-			put(CalendarContract.Events.TITLE, event.title)
-			put(CalendarContract.Events.DESCRIPTION, event.description)
-			put(CalendarContract.Events.EVENT_LOCATION, event.location)
-			put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
-			put(CalendarContract.Events.EVENT_TIMEZONE, ZoneId.systemDefault().id)
-			put(CalendarContract.Events.HAS_ALARM, 0)
-			put(CalendarContract.Events.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_READ)
-			put(CalendarContract.Events.ORIGINAL_SYNC_ID, event.stableKey)
-			put(CalendarContract.Events.DTSTART, event.startTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-			put(CalendarContract.Events.DTEND, event.endTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-		}
-
-		val existing = getExistingEvents(provider, calendarId, event.startTime, event.endTime)
-			.firstOrNull { it.stableKey == event.stableKey }
-
-		return try {
-			if (existing != null) {
-				provider.update(
-					ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, existing.id),
-					values, null, null
-				)
-				existing.id
-			} else {
-				provider.insert(CalendarContract.Events.CONTENT_URI, values)?.let { ContentUris.parseId(it) }
-			}
-		} catch (e: Exception) {
-			Log.e(TAG, "Failed to upsert event: ${event.title}", e)
-			null
-		}
-	}
-
-	fun deleteEvent(provider: ContentProviderClient, eventId: Long) {
+	private fun deleteEvent(provider: ContentProviderClient, eventId: Long) {
 		try {
 			provider.delete(
 				ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId),
@@ -270,11 +264,5 @@ class CalendarContractWriter(private val context: Context) {
 		} catch (e: Exception) {
 			Log.e(TAG, "Failed to delete event $eventId", e)
 		}
-	}
-
-	fun deleteEventsInRange(provider: ContentProviderClient, calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime, keepStableKeys: Set<String>) {
-		getExistingEvents(provider, calendarId, startTime, endTime)
-			.filter { it.stableKey !in keepStableKeys }
-			.forEach { deleteEvent(provider, it.id) }
 	}
 }
