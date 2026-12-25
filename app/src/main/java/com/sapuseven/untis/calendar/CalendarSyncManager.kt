@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import java.time.DayOfWeek
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -315,11 +316,12 @@ class CalendarSyncManager @Inject constructor(
 		userWithData: UserWithData,
 	): Pair<LocalDate, LocalDate> {
 		val today = LocalDate.now()
+		val weekStart = today.with(DayOfWeek.MONDAY)
 		return when (userSettings.calendarSyncTimeRange) {
-			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_1_WEEK -> today to today.plusWeeks(1)
-			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_2_WEEKS -> today to today.plusWeeks(2)
-			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_4_WEEKS -> today to today.plusWeeks(4)
-			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_8_WEEKS -> today to today.plusWeeks(8)
+			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_1_WEEK -> weekStart to weekStart.plusWeeks(1)
+			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_2_WEEKS -> weekStart to weekStart.plusWeeks(2)
+			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_4_WEEKS -> weekStart to weekStart.plusWeeks(4)
+			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_8_WEEKS -> weekStart to weekStart.plusWeeks(8)
 			CalendarSyncTimeRange.CALENDAR_SYNC_RANGE_SCHOOL_YEAR -> {
 				val currentSchoolYear = userWithData.schoolYears
 					.filter { !today.isBefore(it.startDate) && !today.isAfter(it.endDate) }
@@ -330,7 +332,7 @@ class CalendarSyncManager @Inject constructor(
 					today.withDayOfYear(1) to today.withDayOfYear(1).plusYears(1).minusDays(1)
 				}
 			}
-			else -> today to today.plusWeeks(4)
+			else -> weekStart to weekStart.plusWeeks(4)
 		}
 	}
 
