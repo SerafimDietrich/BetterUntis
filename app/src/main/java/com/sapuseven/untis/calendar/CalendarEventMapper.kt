@@ -101,6 +101,16 @@ class CalendarEventMapper(
 		val period = periodItem.originalPeriod
 		val lines = mutableListOf<String>()
 
+		val subjectLong = periodItem.getLong(ElementType.SUBJECT)
+		if (subjectLong.isNotBlank() && subjectLong != PeriodItem.ELEMENT_NAME_UNKNOWN) {
+			lines.add(context.getString(R.string.calendar_sync_event_subject, subjectLong))
+		}
+
+		val roomLong = periodItem.getLong(ElementType.ROOM)
+		if (roomLong.isNotBlank() && roomLong != PeriodItem.ELEMENT_NAME_UNKNOWN) {
+			lines.add(context.getString(R.string.calendar_sync_event_room, roomLong))
+		}
+
 		val teacherLong = periodItem.getLong(ElementType.TEACHER)
 		if (teacherLong.isNotBlank() && teacherLong != PeriodItem.ELEMENT_NAME_UNKNOWN) {
 			lines.add(context.getString(R.string.calendar_sync_event_teacher, teacherLong))
@@ -118,7 +128,7 @@ class CalendarEventMapper(
 
 		val info = period.text.info
 		if (info.isNotBlank()) {
-			lines.add(info)
+			lines.add(context.getString(R.string.calendar_sync_event_info, info))
 		}
 
 		return lines.joinToString("\n")
