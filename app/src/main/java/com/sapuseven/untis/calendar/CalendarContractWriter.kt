@@ -58,7 +58,10 @@ class CalendarContractWriter(private val context: Context) {
 	}
 
 	fun deleteAccount(account: Account) {
-		getCalendars(account).forEach { clearCalendarKey(it.id) }
+		// Note: SharedPreferences calendar key mappings are not cleaned up here
+		// because getCalendars requires a ContentProviderClient which is not
+		// available when deleting an account from the app. Orphaned entries
+		// are harmless (keyed by calendar ID, overwritten on recreation).
 		accountManager.removeAccountExplicitly(account)
 	}
 
