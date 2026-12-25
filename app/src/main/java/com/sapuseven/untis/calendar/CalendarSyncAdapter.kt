@@ -2,6 +2,7 @@ package com.sapuseven.untis.calendar
 
 import android.accounts.Account
 import android.content.AbstractThreadedSyncAdapter
+import android.content.ContentProviderClient
 import android.content.Context
 import android.content.SyncResult
 import android.os.Bundle
@@ -15,7 +16,8 @@ import kotlinx.coroutines.runBlocking
 /**
  * Sync adapter for BetterUntis calendar accounts.
  * Instantiated by the Android framework via reflection.
- * Delegates the actual sync work to [CalendarSyncManager].
+ * The provider (ContentProviderClient) passed to onPerformSync is the
+ * sync-adapter context required for all CalendarContract writes.
  */
 class CalendarSyncAdapter(
 	context: Context,
@@ -26,7 +28,7 @@ class CalendarSyncAdapter(
 		account: Account,
 		extras: Bundle,
 		authority: String,
-		provider: android.content.ContentProviderClient,
+		provider: ContentProviderClient,
 		result: SyncResult,
 	) {
 		val entryPoint = EntryPointAccessors.fromApplication(
@@ -34,7 +36,7 @@ class CalendarSyncAdapter(
 			CalendarSyncEntryPoint::class.java
 		)
 		runBlocking(Dispatchers.IO) {
-			entryPoint.calendarSyncManager().performSync(account, result)
+			entryPoint.calendarSyncManager().performSync(account, result, provider)
 		}
 	}
 

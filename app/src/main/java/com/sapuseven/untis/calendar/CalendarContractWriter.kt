@@ -2,11 +2,12 @@ package com.sapuseven.untis.calendar
 
 import android.accounts.Account
 import android.accounts.AccountManager
-import android.content.ContentResolver
+import android.content.ContentProviderClient
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import android.provider.CalendarContract
 import android.util.Log
 import java.time.LocalDateTime
@@ -15,6 +16,11 @@ import java.time.ZoneId
 /**
  * Low-level writer for the Android CalendarContract provider.
  * Handles account, calendar, and event CRUD operations.
+ *
+ * IMPORTANT: All calendar/event writes MUST go through a ContentProviderClient
+ * obtained from the sync adapter (onPerformSync). The CalendarContract provider
+ * rejects direct ContentResolver writes with "Only sync adapters may write to
+ * account_name".
  *
  * Stable keys:
  * - Calendars: mapped via SharedPreferences (calendarId → calendarKey)
@@ -33,7 +39,6 @@ class CalendarContractWriter(private val context: Context) {
 	}
 
 	private val accountManager: AccountManager = AccountManager.get(context)
-	private val resolver: ContentResolver = context.contentResolver
 	private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
 	// ---------- Accounts ----------
@@ -53,7 +58,6 @@ class CalendarContractWriter(private val context: Context) {
 	}
 
 	fun deleteAccount(account: Account) {
-		// Clean up SharedPreferences entries for this account's calendars
 		getCalendars(account).forEach { clearCalendarKey(it.id) }
 		accountManager.removeAccountExplicitly(account)
 	}
@@ -76,8 +80,8 @@ class CalendarContractWriter(private val context: Context) {
 		prefs.edit().remove(PREF_CALENDAR_KEY_PREFIX + calendarId).apply()
 	}
 
-	fun findCalendarByKey(account: Account, calendarKey: String): CalendarInfo? {
-		return getCalendars(account).firstOrNull { getCalendarKey(it.id) == calendarKey }
+	fun findCalendarByKey(provider: ContentProviderClient, account: Account, calendarKey: String): CalendarInfo? {
+		return getCalendars(provider, account).firstOrNull { getCalendarKey(it.id) == calendarKey }
 	}
 
 	// ---------- Calendars ----------
@@ -89,7 +93,7 @@ class CalendarContractWriter(private val context: Context) {
 		val calendarKey: String?,
 	)
 
-	fun getCalendars(account: Account): List<CalendarInfo> {
+	fun getCalendars(provider: ContentProviderClient, account: Account): List<CalendarInfo> {
 		val projection = arrayOf(
 			CalendarContract.Calendars._ID,
 			CalendarContract.Calendars.ACCOUNT_NAME,
@@ -99,7 +103,7 @@ class CalendarContractWriter(private val context: Context) {
 		val selectionArgs = arrayOf(account.name, account.type)
 
 		return try {
-			resolver.query(
+			provider.query(
 				CalendarContract.Calendars.CONTENT_URI,
 				projection, selection, selectionArgs, null
 			)?.use { cursor ->
@@ -122,6 +126,7 @@ class CalendarContractWriter(private val context: Context) {
 	}
 
 	fun createCalendar(
+		provider: ContentProviderClient,
 		account: Account,
 		name: String,
 		color: Int,
@@ -141,7 +146,7 @@ class CalendarContractWriter(private val context: Context) {
 		}
 
 		return try {
-			val uri = resolver.insert(CalendarContract.Calendars.CONTENT_URI, values)
+			val uri = provider.insert(CalendarContract.Calendars.CONTENT_URI, values)
 			uri?.let { id ->
 				val calendarId = ContentUris.parseId(id)
 				storeCalendarKey(calendarId, calendarKey)
@@ -153,14 +158,14 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	fun updateCalendar(calendarId: Long, name: String? = null, color: Int? = null) {
+	fun updateCalendar(provider: ContentProviderClient, calendarId: Long, name: String? = null, color: Int? = null) {
 		val values = ContentValues().apply {
 			name?.let { put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, it) }
 			color?.let { put(CalendarContract.Calendars.CALENDAR_COLOR, it) }
 		}
 		if (values.size() > 0) {
 			try {
-				resolver.update(
+				provider.update(
 					ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, calendarId),
 					values, null, null
 				)
@@ -170,10 +175,10 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	fun deleteCalendar(calendarId: Long) {
+	fun deleteCalendar(provider: ContentProviderClient, calendarId: Long) {
 		clearCalendarKey(calendarId)
 		try {
-			resolver.delete(
+			provider.delete(
 				ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, calendarId),
 				null, null
 			)
@@ -192,7 +197,7 @@ class CalendarContractWriter(private val context: Context) {
 		val allDay: Boolean,
 	)
 
-	fun getExistingEvents(calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime): List<ExistingEvent> {
+	fun getExistingEvents(provider: ContentProviderClient, calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime): List<ExistingEvent> {
 		val projection = arrayOf(
 			CalendarContract.Events._ID,
 			CalendarContract.Events.ORIGINAL_SYNC_ID,
@@ -208,7 +213,7 @@ class CalendarContractWriter(private val context: Context) {
 		)
 
 		return try {
-			resolver.query(
+			provider.query(
 				CalendarContract.Events.CONTENT_URI,
 				projection, selection, selectionArgs, null
 			)?.use { cursor ->
@@ -238,7 +243,7 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	fun upsertEvent(calendarId: Long, event: CalendarEventData): Long? {
+	fun upsertEvent(provider: ContentProviderClient, calendarId: Long, event: CalendarEventData): Long? {
 		val values = ContentValues().apply {
 			put(CalendarContract.Events.CALENDAR_ID, calendarId)
 			put(CalendarContract.Events.TITLE, event.title)
@@ -253,19 +258,18 @@ class CalendarContractWriter(private val context: Context) {
 			put(CalendarContract.Events.DTEND, event.endTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
 		}
 
-		// Find existing event by stable key
-		val existing = getExistingEvents(calendarId, event.startTime, event.endTime)
+		val existing = getExistingEvents(provider, calendarId, event.startTime, event.endTime)
 			.firstOrNull { it.stableKey == event.stableKey }
 
 		return try {
 			if (existing != null) {
-				resolver.update(
+				provider.update(
 					ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, existing.id),
 					values, null, null
 				)
 				existing.id
 			} else {
-				resolver.insert(CalendarContract.Events.CONTENT_URI, values)?.let { ContentUris.parseId(it) }
+				provider.insert(CalendarContract.Events.CONTENT_URI, values)?.let { ContentUris.parseId(it) }
 			}
 		} catch (e: Exception) {
 			Log.e(TAG, "Failed to upsert event: ${event.title}", e)
@@ -273,9 +277,9 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	fun deleteEvent(eventId: Long) {
+	fun deleteEvent(provider: ContentProviderClient, eventId: Long) {
 		try {
-			resolver.delete(
+			provider.delete(
 				ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId),
 				null, null
 			)
@@ -284,9 +288,9 @@ class CalendarContractWriter(private val context: Context) {
 		}
 	}
 
-	fun deleteEventsInRange(calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime, keepStableKeys: Set<String>) {
-		getExistingEvents(calendarId, startTime, endTime)
+	fun deleteEventsInRange(provider: ContentProviderClient, calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime, keepStableKeys: Set<String>) {
+		getExistingEvents(provider, calendarId, startTime, endTime)
 			.filter { it.stableKey !in keepStableKeys }
-			.forEach { deleteEvent(it.id) }
+			.forEach { deleteEvent(provider, it.id) }
 	}
 }

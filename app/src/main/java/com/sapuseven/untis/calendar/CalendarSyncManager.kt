@@ -1,11 +1,9 @@
 package com.sapuseven.untis.calendar
 
 import android.accounts.Account
-import android.app.NotificationChannel
-import android.app.NotificationManager
+import android.content.ContentProviderClient
 import android.content.Context
 import android.content.SyncResult
-import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -32,13 +30,12 @@ import javax.inject.Singleton
 /**
  * Orchestrates calendar synchronization for all BetterUntis profiles.
  *
- * Sync flow per profile:
- * 1. Ensure Android account exists
- * 2. Ensure calendars exist (personal timetable + enabled favorites)
- * 3. Fetch timetable data from Untis (reusing existing repository)
- * 4. Map periods to calendar events
- * 5. Upsert events (in-place updates by stable key)
- * 6. Reconcile: delete stale calendars and events
+ * ALL calendar/event writes MUST go through a ContentProviderClient obtained
+ * from the sync adapter. Direct ContentResolver writes are rejected by the
+ * CalendarContract provider ("Only sync adapters may write to account_name").
+ *
+ * The app triggers syncs via ContentResolver.requestSync(); the sync adapter
+ * receives a ContentProviderClient and performs all writes through it.
  */
 @Singleton
 class CalendarSyncManager @Inject constructor(
@@ -60,8 +57,9 @@ class CalendarSyncManager @Inject constructor(
 
 	/**
 	 * Entry point called by [CalendarSyncAdapter]. Syncs a single account (profile).
+	 * All writes go through the provided [provider] (sync adapter context).
 	 */
-	suspend fun performSync(account: Account, result: SyncResult) {
+	suspend fun performSync(account: Account, result: SyncResult, provider: ContentProviderClient) {
 		if (!CalendarPermissions.hasPermissions(context)) {
 			Log.w(TAG, "Calendar permissions not granted, skipping sync")
 			result.stats.numSkippedEntries = 1
@@ -90,7 +88,7 @@ class CalendarSyncManager @Inject constructor(
 				return
 			}
 
-			syncProfile(userWithData.user, userWithData, userSettings, account)
+			syncProfile(userWithData.user, userWithData, userSettings, account, provider)
 			failureCounts.remove(profileId) // Reset on success
 			result.stats.numUpdates = 1
 		} catch (e: Exception) {
@@ -104,112 +102,52 @@ class CalendarSyncManager @Inject constructor(
 		}
 	}
 
-	private fun showFailureNotification(profileId: Long, accountName: String) {
-		ensureNotificationChannel()
-
-		val profileName = accountName.removePrefix("BetterUntis: ")
-		val builder = NotificationCompat.Builder(context, CHANNEL_ID_CALENDAR_SYNC_ERROR)
-			.setContentTitle(context.getString(R.string.calendar_sync_notification_title))
-			.setContentText(context.getString(R.string.calendar_sync_notification_text, profileName))
-			.setSmallIcon(R.drawable.notification_error)
-			.setAutoCancel(true)
-			.setCategory(NotificationCompat.CATEGORY_ERROR)
-			.setPriority(NotificationCompat.PRIORITY_LOW)
-
-		NotificationManagerCompat.from(context).notify(profileId.toInt(), builder.build())
-	}
-
-	private fun ensureNotificationChannel() {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-			val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-			val channel = NotificationChannel(
-				CHANNEL_ID_CALENDAR_SYNC_ERROR,
-				context.getString(R.string.notifications_channel_backgrounderrors),
-				NotificationManager.IMPORTANCE_LOW
-			).apply {
-				description = context.getString(R.string.notifications_channel_backgrounderrors_desc)
-			}
-			notificationManager.createNotificationChannel(channel)
-		}
-	}
-
 	/**
-	 * Full sync of a single profile: ensure accounts/calendars, fetch data, write events, reconcile.
+	 * Full sync of a single profile. All writes go through [provider].
 	 */
 	private suspend fun syncProfile(
 		user: User,
 		userWithData: UserWithData,
 		userSettings: UserSettings,
 		account: Account,
+		provider: ContentProviderClient,
 	) {
 		Log.d(TAG, "syncProfile: user=${user.id} account=${account.name}")
 		val nameResolver = UserWithDataNameResolver(userWithData)
 		val mapper = CalendarEventMapper(context, nameResolver)
 
-		// Determine the time range for this sync
 		val (rangeStart, rangeEnd) = computeTimeRange(userSettings, userWithData)
 		Log.d(TAG, "syncProfile: range=$rangeStart to $rangeEnd")
 
-		// Build the list of calendars that should exist
 		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData)
 		Log.d(TAG, "syncProfile: desired calendars=${desiredCalendars.map { "${it.displayName}(${it.key})" }}")
 
 		// Reconcile calendars: delete stale ones (matched by stable calendar key)
-		val existingCalendars = writer.getCalendars(account)
+		val existingCalendars = writer.getCalendars(provider, account)
 		Log.d(TAG, "syncProfile: existing calendars=${existingCalendars.map { "${it.name}[key=${it.calendarKey}]" }}")
 		val desiredKeys = desiredCalendars.map { it.key }.toSet()
 		existingCalendars.forEach { existing ->
 			if (existing.calendarKey !in desiredKeys) {
 				Log.d(TAG, "syncProfile: deleting stale calendar ${existing.name} (key=${existing.calendarKey})")
-				writer.deleteCalendar(existing.id)
+				writer.deleteCalendar(provider, existing.id)
 			}
 		}
 
 		// For each desired calendar, ensure it exists and sync its events
 		desiredCalendars.forEach { desired ->
-			val calendar = ensureCalendar(account, desired)
+			val calendar = ensureCalendar(provider, account, desired)
 			if (calendar != null) {
 				when (desired.type) {
 					CalendarType.HOLIDAYS -> syncHolidays(
-						user, userWithData, mapper, calendar.id, desired, rangeStart, rangeEnd
+						user, userWithData, mapper, provider, calendar.id, desired, rangeStart, rangeEnd
 					)
 					CalendarType.PERSONAL, CalendarType.FAVORITE -> syncCalendarEvents(
-						user, userWithData, mapper,
+						user, userWithData, mapper, provider,
 						calendar.id, desired, rangeStart, rangeEnd
 					)
 				}
 			}
 		}
-	}
-
-	private fun syncHolidays(
-		user: User,
-		userWithData: UserWithData,
-		mapper: CalendarEventMapper,
-		calendarId: Long,
-		desired: DesiredCalendar,
-		rangeStart: LocalDate,
-		rangeEnd: LocalDate,
-	) {
-		val holidayEvents = userWithData.holidays.mapNotNull { holiday ->
-			mapper.mapHolidayToEvent(holiday, user.id, desired.key)
-		}.filter { event ->
-			!event.startTime.toLocalDate().isBefore(rangeStart)
-				&& !event.startTime.toLocalDate().isAfter(rangeEnd)
-		}
-
-		val keptStableKeys = mutableSetOf<String>()
-		holidayEvents.forEach { event ->
-			keptStableKeys.add(event.stableKey)
-			writer.upsertEvent(calendarId, event)
-		}
-
-		writer.deleteEventsInRange(
-			calendarId,
-			rangeStart.atStartOfDay(),
-			rangeEnd.atStartOfDay().plusDays(1),
-			keptStableKeys
-		)
 	}
 
 	private enum class CalendarType { PERSONAL, FAVORITE, HOLIDAYS }
@@ -230,7 +168,6 @@ class CalendarSyncManager @Inject constructor(
 		val result = mutableListOf<DesiredCalendar>()
 		val profileShortName = user.getDisplayedName(context)
 
-		// Personal timetable (always included when feature is enabled)
 		val personalElement = userSettings.timetablePersonalTimetable?.toPeriodElement()
 			?: user.userData.getPeriodElement()
 
@@ -247,7 +184,6 @@ class CalendarSyncManager @Inject constructor(
 		}
 
 		// Favorite timetables: iterate bookmarks, look up config from calendarSyncFavorites
-		// Defaults to enabled=true if no config entry exists
 		val favoriteConfigs = userSettings.calendarSyncFavoritesList.associateBy { it.element }
 		userSettings.bookmarksList.forEach { bookmark ->
 			val element = bookmark.toPeriodElement() ?: return@forEach
@@ -266,12 +202,12 @@ class CalendarSyncManager @Inject constructor(
 			}
 		}
 
-		// Holidays calendar (always included when feature is enabled)
+		// Holidays calendar
 		result.add(DesiredCalendar(
 			key = "${user.id}_holidays",
 			element = null,
 			displayName = context.getString(R.string.calendar_sync_holidays_calendar, profileShortName),
-			color = 0xFF4CAF50.toInt(), // Green for holidays
+			color = 0xFF4CAF50.toInt(),
 			type = CalendarType.HOLIDAYS,
 		))
 
@@ -279,29 +215,61 @@ class CalendarSyncManager @Inject constructor(
 	}
 
 	private fun ensureCalendar(
+		provider: ContentProviderClient,
 		account: Account,
 		desired: DesiredCalendar,
 	): CalendarContractWriter.CalendarInfo? {
 		Log.d(TAG, "ensureCalendar: key=${desired.key} name=${desired.displayName}")
-		val existing = writer.findCalendarByKey(account, desired.key)
+		val existing = writer.findCalendarByKey(provider, account, desired.key)
 		if (existing != null) {
 			Log.d(TAG, "ensureCalendar: found existing calendar id=${existing.id}")
-			// Update name/color in case they changed
-			writer.updateCalendar(existing.id, desired.displayName, desired.color)
+			writer.updateCalendar(provider, existing.id, desired.displayName, desired.color)
 			return existing
 		}
 		Log.d(TAG, "ensureCalendar: creating new calendar")
-		val id = writer.createCalendar(account, desired.displayName, desired.color, desired.key)
+		val id = writer.createCalendar(provider, account, desired.displayName, desired.color, desired.key)
 		if (id == null) {
 			Log.e(TAG, "ensureCalendar: createCalendar returned null for ${desired.displayName}")
 		}
-		return id?.let { writer.getCalendars(account).firstOrNull { cal -> cal.id == it } }
+		return id?.let { writer.getCalendars(provider, account).firstOrNull { cal -> cal.id == it } }
+	}
+
+	private fun syncHolidays(
+		user: User,
+		userWithData: UserWithData,
+		mapper: CalendarEventMapper,
+		provider: ContentProviderClient,
+		calendarId: Long,
+		desired: DesiredCalendar,
+		rangeStart: LocalDate,
+		rangeEnd: LocalDate,
+	) {
+		val holidayEvents = userWithData.holidays.mapNotNull { holiday ->
+			mapper.mapHolidayToEvent(holiday, user.id, desired.key)
+		}.filter { event ->
+			!event.startTime.toLocalDate().isBefore(rangeStart)
+				&& !event.startTime.toLocalDate().isAfter(rangeEnd)
+		}
+
+		val keptStableKeys = mutableSetOf<String>()
+		holidayEvents.forEach { event ->
+			keptStableKeys.add(event.stableKey)
+			writer.upsertEvent(provider, calendarId, event)
+		}
+
+		writer.deleteEventsInRange(
+			provider, calendarId,
+			rangeStart.atStartOfDay(),
+			rangeEnd.atStartOfDay().plusDays(1),
+			keptStableKeys
+		)
 	}
 
 	private suspend fun syncCalendarEvents(
 		user: User,
 		userWithData: UserWithData,
 		mapper: CalendarEventMapper,
+		provider: ContentProviderClient,
 		calendarId: Long,
 		desired: DesiredCalendar,
 		rangeStart: LocalDate,
@@ -310,7 +278,6 @@ class CalendarSyncManager @Inject constructor(
 		Log.d(TAG, "syncCalendarEvents: calendarId=$calendarId element=${desired.element?.id}")
 		val element = desired.element ?: return
 
-		// Fetch timetable from Untis (or cache)
 		val originalPeriods = try {
 			timetableRepository.timetableSource(user).get(
 				params = TimetableRepository.TimetableParams(
@@ -328,10 +295,8 @@ class CalendarSyncManager @Inject constructor(
 			return
 		}
 
-		// Merge periods using the same logic as the timetable view
 		val mergedPeriods = PeriodMerger.mergePeriods(originalPeriods, user.timeGrid.days)
 
-		// Map to calendar events
 		val events = mapper.mapPeriodsToEvents(
 			mergedPeriods = mergedPeriods,
 			originalPeriods = originalPeriods,
@@ -340,17 +305,15 @@ class CalendarSyncManager @Inject constructor(
 		)
 		Log.d(TAG, "syncCalendarEvents: mapped ${events.size} events from ${originalPeriods.size} periods")
 
-		// Upsert events (in-place update by stable key)
 		val keptStableKeys = mutableSetOf<String>()
 		events.forEach { event ->
 			keptStableKeys.add(event.stableKey)
-			writer.upsertEvent(calendarId, event)
+			writer.upsertEvent(provider, calendarId, event)
 		}
-		Log.d(TAG, "syncCalendarEvents: upserted ${events.size} events, keeping ${keptStableKeys.size} stable keys")
+		Log.d(TAG, "syncCalendarEvents: upserted ${events.size} events")
 
-		// Delete events that are no longer in the desired set or out of range
 		writer.deleteEventsInRange(
-			calendarId,
+			provider, calendarId,
 			rangeStart.atStartOfDay(),
 			rangeEnd.atStartOfDay().plusDays(1),
 			keptStableKeys
@@ -396,41 +359,17 @@ class CalendarSyncManager @Inject constructor(
 			ElementType.SUBJECT -> userWithData.subjects.find { it.id == element.id }?.backColor
 				?.removePrefix("#")?.toLongOrNull(16)?.toInt()
 			else -> null
-		} ?: 0xFF2196F3.toInt() // Default blue
+		} ?: 0xFF2196F3.toInt()
 	}
 
-	/**
-	 * Immediately syncs a single profile. Called after in-app timetable updates
-	 * to push changes to the calendar provider without waiting for the periodic sync.
-	 */
-	suspend fun syncProfileNow(userId: Long) {
-		Log.d(TAG, "syncProfileNow: userId=$userId")
-		if (!CalendarPermissions.hasPermissions(context)) {
-			Log.w(TAG, "syncProfileNow: calendar permissions not granted, skipping")
-			return
-		}
-
-		val userWithData = userDao.getByIdWithData(userId) ?: run {
-			Log.w(TAG, "syncProfileNow: user $userId not found")
-			return
-		}
-		val userSettings = userSettingsRepository.getSettings(userId).first()
-		if (!userSettings.calendarSyncEnabled) {
-			Log.d(TAG, "syncProfileNow: sync not enabled for user $userId")
-			return
-		}
-
-		val account = ensureAccountForProfile(userWithData.user) ?: run {
-			Log.w(TAG, "syncProfileNow: could not ensure account")
-			return
-		}
-		Log.d(TAG, "syncProfileNow: syncing account=${account.name}")
-		syncProfile(userWithData.user, userWithData, userSettings, account)
-	}
+	// ---------- Public API for app-initiated actions ----------
+	// These methods do NOT write to the calendar provider directly.
+	// Instead, they trigger a sync via ContentResolver.requestSync(),
+	// which routes through the sync adapter (which has write access).
 
 	/**
 	 * Ensures an Android account exists for the given profile.
-	 * Called when the user enables calendar sync for a profile.
+	 * Account creation via AccountManager does NOT require sync adapter context.
 	 */
 	suspend fun ensureAccountForProfile(user: User): Account? {
 		if (!CalendarPermissions.hasPermissions(context)) {
@@ -442,8 +381,8 @@ class CalendarSyncManager @Inject constructor(
 	}
 
 	/**
-	 * Deletes the Android account and all its calendars/events for a profile.
-	 * Called when the user disables calendar sync or deletes the profile.
+	 * Deletes the Android account. AccountManager.removeAccountExplicitly
+	 * does NOT require sync adapter context.
 	 */
 	fun deleteAccountForProfile(profileId: Long) {
 		writer.getAllAccounts().firstOrNull { writer.getProfileId(it) == profileId }?.let {
@@ -452,8 +391,25 @@ class CalendarSyncManager @Inject constructor(
 	}
 
 	/**
+	 * Triggers an immediate sync for a profile via the sync framework.
+	 * The sync adapter performs all writes through its ContentProviderClient.
+	 */
+	fun requestSync(userId: Long) {
+		val account = writer.getAllAccounts().firstOrNull { writer.getProfileId(it) == userId } ?: run {
+			Log.w(TAG, "requestSync: no account found for profile $userId")
+			return
+		}
+		android.content.ContentResolver.requestSync(
+			account,
+			CalendarContractWriter.AUTHORITY,
+			android.os.Bundle()
+		)
+		Log.d(TAG, "requestSync: requested sync for ${account.name}")
+	}
+
+	/**
 	 * Called when calendar sync settings change for a profile.
-	 * Creates/removes the account, reschedules periodic sync, and triggers an immediate sync.
+	 * Creates/removes the account, reschedules periodic sync, and triggers a sync.
 	 */
 	suspend fun onSettingsChanged(userId: Long) {
 		Log.d(TAG, "onSettingsChanged: userId=$userId")
@@ -466,7 +422,7 @@ class CalendarSyncManager @Inject constructor(
 
 		if (userSettings.calendarSyncEnabled) {
 			val account = ensureAccountForProfile(userWithData.user) ?: run {
-				Log.w(TAG, "onSettingsChanged: could not ensure account for ${userWithData.user.id}")
+				Log.w(TAG, "onSettingsChanged: could not ensure account")
 				return
 			}
 			Log.d(TAG, "onSettingsChanged: account=${account.name} type=${account.type}")
@@ -479,7 +435,7 @@ class CalendarSyncManager @Inject constructor(
 			}
 			schedulePeriodicSync(account, intervalMinutes)
 			Log.d(TAG, "onSettingsChanged: scheduled periodic sync every $intervalMinutes min")
-			syncProfileNow(userId)
+			requestSync(userId)
 		} else {
 			Log.d(TAG, "onSettingsChanged: sync disabled, deleting account")
 			deleteAccountForProfile(userId)
@@ -498,5 +454,34 @@ class CalendarSyncManager @Inject constructor(
 			android.os.Bundle(),
 			intervalMillis
 		)
+	}
+
+	private fun showFailureNotification(profileId: Long, accountName: String) {
+		ensureNotificationChannel()
+
+		val profileName = accountName.removePrefix("BetterUntis: ")
+		val builder = NotificationCompat.Builder(context, CHANNEL_ID_CALENDAR_SYNC_ERROR)
+			.setContentTitle(context.getString(R.string.calendar_sync_notification_title))
+			.setContentText(context.getString(R.string.calendar_sync_notification_text, profileName))
+			.setSmallIcon(R.drawable.notification_error)
+			.setAutoCancel(true)
+			.setCategory(NotificationCompat.CATEGORY_ERROR)
+			.setPriority(NotificationCompat.PRIORITY_LOW)
+
+		NotificationManagerCompat.from(context).notify(profileId.toInt(), builder.build())
+	}
+
+	private fun ensureNotificationChannel() {
+		if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+			val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+			val channel = android.app.NotificationChannel(
+				CHANNEL_ID_CALENDAR_SYNC_ERROR,
+				context.getString(R.string.notifications_channel_backgrounderrors),
+				android.app.NotificationManager.IMPORTANCE_LOW
+			).apply {
+				description = context.getString(R.string.notifications_channel_backgrounderrors_desc)
+			}
+			notificationManager.createNotificationChannel(channel)
+		}
 	}
 }
