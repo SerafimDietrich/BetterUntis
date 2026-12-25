@@ -8,17 +8,49 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sapuseven.untis.R
 import com.sapuseven.untis.calendar.CalendarSyncDefaults
+
+@Composable
+fun ColorPickerButton(color: Int, enabled: Boolean = true, onColorChange: (Int?) -> Unit) {
+	var showColorPicker by remember { mutableStateOf(false) }
+
+	Icon(
+		painter = painterResource(id = R.drawable.settings_styling),
+		contentDescription = stringResource(R.string.preferences_default_color),
+		tint = Color(color.takeIf { it != 0 } ?: CalendarSyncDefaults.DEFAULT_COLOR),
+		modifier = Modifier
+			.clickable(enabled = enabled) { showColorPicker = true }
+			.width(48.dp)
+	)
+
+	if (showColorPicker) {
+		ColorPickerDialog(
+			initialColor = color.takeIf { it != 0 },
+			onColorSelected = { newColor ->
+				showColorPicker = false
+				onColorChange(newColor)
+			},
+			onDismiss = { showColorPicker = false }
+		)
+	}
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

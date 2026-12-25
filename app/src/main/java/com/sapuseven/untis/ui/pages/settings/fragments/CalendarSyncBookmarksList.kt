@@ -1,34 +1,24 @@
 package com.sapuseven.untis.ui.pages.settings.fragments
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ElementItem
 import com.sapuseven.untis.R
-import com.sapuseven.untis.calendar.CalendarSyncDefaults
 import com.sapuseven.untis.api.model.untis.timetable.PeriodElement
 import com.sapuseven.untis.data.settings.model.CalendarSyncBookmark
 import com.sapuseven.untis.data.settings.model.TimetableElement
 import com.sapuseven.untis.data.settings.model.UserSettings
-import com.sapuseven.untis.ui.common.ColorPickerDialog
+import com.sapuseven.untis.ui.common.ColorPickerButton
 import com.sapuseven.untis.ui.pages.settings.SettingsScreenViewModel
 import com.sapuseven.untis.ui.preferences.toPeriodElement
 import kotlinx.coroutines.launch
@@ -105,8 +95,6 @@ private fun BookmarkRow(
 	onEnabledChange: (Boolean) -> Unit,
 	onColorChange: (Int?) -> Unit,
 ) {
-	var showColorPicker by remember { mutableStateOf(false) }
-
 	ListItem(
 		headlineContent = {
 			ElementItem(element, masterDataRepository) { shortName, _, _ ->
@@ -120,29 +108,9 @@ private fun BookmarkRow(
 			)
 		},
 		trailingContent = {
-			Row {
-				Icon(
-					painter = painterResource(id = R.drawable.settings_styling),
-					contentDescription = stringResource(R.string.preferences_default_color),
-					tint = Color(color.takeIf { it != 0 } ?: CalendarSyncDefaults.DEFAULT_COLOR),
-					modifier = Modifier
-						.clickable { showColorPicker = true }
-						.width(48.dp)
-				)
-			}
+			ColorPickerButton(color = color, onColorChange = onColorChange)
 		}
 	)
-
-	if (showColorPicker) {
-		ColorPickerDialog(
-			initialColor = color.takeIf { it != 0 },
-			onColorSelected = { newColor ->
-				showColorPicker = false
-				onColorChange(newColor)
-			},
-			onDismiss = { showColorPicker = false }
-		)
-	}
 }
 
 private fun UserSettings.Builder.updateCalendarSyncBookmark(

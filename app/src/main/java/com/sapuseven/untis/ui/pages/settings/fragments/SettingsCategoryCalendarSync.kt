@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
-import com.sapuseven.compose.protostore.ui.preferences.ColorPreference
 import com.sapuseven.compose.protostore.ui.preferences.ListPreference
 import com.sapuseven.compose.protostore.ui.preferences.PreferenceGroup
 import com.sapuseven.untis.R
@@ -28,6 +27,7 @@ import com.sapuseven.untis.calendar.CalendarPermissions
 import com.sapuseven.untis.data.settings.model.CalendarSyncInterval
 import com.sapuseven.untis.data.settings.model.CalendarSyncTimeRange
 import com.sapuseven.untis.data.settings.model.UserSettings
+import com.sapuseven.untis.ui.common.ColorPickerButton
 import com.sapuseven.untis.ui.pages.settings.SettingsScreenViewModel
 import kotlinx.coroutines.launch
 
@@ -95,16 +95,22 @@ fun SettingsCategoryCalendarSync(viewModel: SettingsScreenViewModel) {
 	)
 
 	PreferenceGroup(stringResource(id = R.string.calendar_sync_category)) {
-		ColorPreference(
-			title = { Text(stringResource(R.string.calendar_sync_personal_timetable)) },
-			enabledCondition = { it.calendarSyncEnabled },
-			settingsRepository = viewModel.userSettingsRepository,
-			value = { it.calendarSyncPersonalColor },
-			onValueChange = {
-				calendarSyncPersonalColor = it ?: 0
-				viewModel.onCalendarSyncSettingsChanged()
-			},
-			defaultColorLabel = stringResource(R.string.preferences_default_color)
+		ListItem(
+			headlineContent = { Text(stringResource(R.string.calendar_sync_personal_timetable)) },
+			trailingContent = {
+				ColorPickerButton(
+					color = settings.calendarSyncPersonalColor,
+					enabled = settings.calendarSyncEnabled,
+					onColorChange = { newColor ->
+						scope.launch {
+							viewModel.userSettingsRepository.updateSettings {
+								calendarSyncPersonalColor = newColor ?: 0
+							}
+							viewModel.onCalendarSyncSettingsChanged()
+						}
+					}
+				)
+			}
 		)
 
 		ListPreference(
