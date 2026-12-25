@@ -24,7 +24,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import java.io.IOException
 import java.time.LocalDate
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,13 +41,26 @@ class CalendarSyncManager @Inject constructor(
 	private val timetableRepository: TimetableRepository,
 ) {
 	private val writer = CalendarContractWriter(context)
-
-	private val failureCounts = ConcurrentHashMap<Long, Int>()
+	private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
 	companion object {
 		private const val TAG = "CalendarSyncManager"
 		private const val MAX_CONSECUTIVE_FAILURES = 3
 		private const val CHANNEL_ID_CALENDAR_SYNC_ERROR = "notifications.calendar_sync_error"
+		private const val PREFS_NAME = "calendar_sync_state"
+		private const val PREF_FAILURE_COUNT_PREFIX = "failures_"
+	}
+
+	private fun failureCount(profileId: Long): Int = prefs.getInt(PREF_FAILURE_COUNT_PREFIX + profileId, 0)
+
+	private fun recordFailure(profileId: Long): Int {
+		val count = failureCount(profileId) + 1
+		prefs.edit().putInt(PREF_FAILURE_COUNT_PREFIX + profileId, count).apply()
+		return count
+	}
+
+	private fun clearFailureCount(profileId: Long) {
+		prefs.edit().remove(PREF_FAILURE_COUNT_PREFIX + profileId).apply()
 	}
 
 	suspend fun performSync(account: Account, result: SyncResult, provider: ContentProviderClient) {
@@ -67,7 +79,7 @@ class CalendarSyncManager @Inject constructor(
 			val userWithData = userDao.getByIdWithData(profileId) ?: run {
 				Log.w(TAG, "Profile $profileId not found, deleting account")
 				writer.deleteAccount(account)
-				failureCounts.remove(profileId)
+				clearFailureCount(profileId)
 				return
 			}
 
@@ -76,18 +88,18 @@ class CalendarSyncManager @Inject constructor(
 			if (!userSettings.calendarSyncEnabled) {
 				Log.d(TAG, "Calendar sync disabled for profile $profileId, deleting account")
 				writer.deleteAccount(account)
-				failureCounts.remove(profileId)
+				clearFailureCount(profileId)
 				return
 			}
 
 			syncProfile(userWithData.user, userWithData, userSettings, account, provider)
-			failureCounts.remove(profileId)
+			clearFailureCount(profileId)
 			result.stats.numUpdates = 1
 		} catch (e: Exception) {
 			Log.e(TAG, "Sync failed for account ${account.name}", e)
 			if (e is IOException) result.stats.numIoExceptions = 1
 
-			val count = failureCounts.merge(profileId, 1, Int::plus) ?: 1
+			val count = recordFailure(profileId)
 			if (count >= MAX_CONSECUTIVE_FAILURES) {
 				showFailureNotification(profileId, account.name)
 			}
