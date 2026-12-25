@@ -1,9 +1,14 @@
 package com.sapuseven.untis.calendar
 
 import android.accounts.Account
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.ContentProviderClient
+import android.content.ContentResolver
 import android.content.Context
 import android.content.SyncResult
+import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -15,6 +20,7 @@ import com.sapuseven.untis.data.database.entities.UserDao
 import com.sapuseven.untis.data.database.entities.UserWithData
 import com.sapuseven.untis.data.repository.TimetableRepository
 import com.sapuseven.untis.data.repository.UserSettingsRepository
+import com.sapuseven.untis.data.settings.model.CalendarSyncInterval
 import com.sapuseven.untis.data.settings.model.CalendarSyncTimeRange
 import com.sapuseven.untis.data.settings.model.UserSettings
 import com.sapuseven.untis.mappers.PeriodMerger
@@ -366,10 +372,10 @@ class CalendarSyncManager @Inject constructor(
 			Log.w(TAG, "requestSync: no account found for profile $userId")
 			return
 		}
-		android.content.ContentResolver.requestSync(
+		ContentResolver.requestSync(
 			account,
 			CalendarContractWriter.AUTHORITY,
-			android.os.Bundle()
+			Bundle()
 		)
 		Log.d(TAG, "requestSync: requested sync for ${account.name}")
 	}
@@ -390,10 +396,10 @@ class CalendarSyncManager @Inject constructor(
 			}
 			Log.d(TAG, "onSettingsChanged: account=${account.name} type=${account.type}")
 			val intervalMinutes = when (userSettings.calendarSyncInterval) {
-				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_15 -> 15
-				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_30 -> 30
-				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_60 -> 60
-				com.sapuseven.untis.data.settings.model.CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_240 -> 240
+				CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_15 -> 15
+				CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_30 -> 30
+				CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_60 -> 60
+				CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_240 -> 240
 				else -> 60
 			}
 			schedulePeriodicSync(account, intervalMinutes)
@@ -407,11 +413,11 @@ class CalendarSyncManager @Inject constructor(
 
 	fun schedulePeriodicSync(account: Account, intervalMinutes: Int) {
 		val intervalMillis = intervalMinutes * 60 * 1000L
-		android.content.ContentResolver.setSyncAutomatically(account, CalendarContractWriter.AUTHORITY, true)
-		android.content.ContentResolver.addPeriodicSync(
+		ContentResolver.setSyncAutomatically(account, CalendarContractWriter.AUTHORITY, true)
+		ContentResolver.addPeriodicSync(
 			account,
 			CalendarContractWriter.AUTHORITY,
-			android.os.Bundle(),
+			Bundle(),
 			intervalMillis
 		)
 	}
@@ -432,12 +438,12 @@ class CalendarSyncManager @Inject constructor(
 	}
 
 	private fun ensureNotificationChannel() {
-		if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-			val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-			val channel = android.app.NotificationChannel(
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+			val channel = NotificationChannel(
 				CHANNEL_ID_CALENDAR_SYNC_ERROR,
 				context.getString(R.string.notifications_channel_backgrounderrors),
-				android.app.NotificationManager.IMPORTANCE_LOW
+				NotificationManager.IMPORTANCE_LOW
 			).apply {
 				description = context.getString(R.string.notifications_channel_backgrounderrors_desc)
 			}

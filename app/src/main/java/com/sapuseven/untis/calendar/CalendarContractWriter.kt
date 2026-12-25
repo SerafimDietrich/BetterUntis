@@ -9,6 +9,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.CalendarContract
 import android.util.Log
+import com.sapuseven.untis.BuildConfig
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -20,7 +21,7 @@ class CalendarContractWriter(private val context: Context) {
 
 	companion object {
 		private const val TAG = "CalendarContractWriter"
-		const val ACCOUNT_TYPE: String = "${com.sapuseven.untis.BuildConfig.APPLICATION_ID}.calendar"
+		const val ACCOUNT_TYPE: String = "${BuildConfig.APPLICATION_ID}.calendar"
 		const val AUTHORITY: String = "com.android.calendar"
 		const val ACCOUNT_NAME_PREFIX: String = "BetterUntis: "
 		const val USER_DATA_PROFILE_ID: String = "profileId"
