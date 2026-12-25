@@ -6,7 +6,6 @@ import android.content.ContentProviderClient
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
-import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.CalendarContract
 import android.util.Log
@@ -23,12 +22,10 @@ class CalendarContractWriter(private val context: Context) {
 		private const val TAG = "CalendarContractWriter"
 		const val ACCOUNT_TYPE: String = "${com.sapuseven.untis.BuildConfig.APPLICATION_ID}.calendar"
 		const val AUTHORITY: String = "com.android.calendar"
-		private const val PREFS_NAME = "calendar_sync_keys"
-		private const val PREF_CALENDAR_KEY_PREFIX = "cal_"
+		private const val USER_DATA_CALENDAR_KEY_PREFIX = "cal_"
 	}
 
 	private val accountManager: AccountManager = AccountManager.get(context)
-	private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
 
 	fun getAccount(profileId: Long, profileName: String): Account? {
@@ -55,16 +52,12 @@ class CalendarContractWriter(private val context: Context) {
 	private fun buildAccountName(profileName: String): String = "BetterUntis: $profileName"
 
 
-	private fun storeCalendarKey(calendarId: Long, calendarKey: String) {
-		prefs.edit().putString(PREF_CALENDAR_KEY_PREFIX + calendarId, calendarKey).apply()
+	private fun storeCalendarKey(account: Account, calendarId: Long, calendarKey: String) {
+		accountManager.setUserData(account, USER_DATA_CALENDAR_KEY_PREFIX + calendarId, calendarKey)
 	}
 
-	private fun getCalendarKey(calendarId: Long): String? =
-		prefs.getString(PREF_CALENDAR_KEY_PREFIX + calendarId, null)
-
-	private fun clearCalendarKey(calendarId: Long) {
-		prefs.edit().remove(PREF_CALENDAR_KEY_PREFIX + calendarId).apply()
-	}
+	private fun getCalendarKey(account: Account, calendarId: Long): String? =
+		accountManager.getUserData(account, USER_DATA_CALENDAR_KEY_PREFIX + calendarId)
 
 	fun findCalendarByKey(provider: ContentProviderClient, account: Account, calendarKey: String): CalendarInfo? {
 		return getCalendars(provider, account).firstOrNull { getCalendarKey(it.id) == calendarKey }
@@ -99,7 +92,7 @@ class CalendarContractWriter(private val context: Context) {
 							id = id,
 							account = Account(cursor.getString(1), account.type),
 							name = cursor.getString(2) ?: "",
-							calendarKey = getCalendarKey(id),
+							calendarKey = getCalendarKey(account, id),
 						))
 					}
 				}
@@ -134,7 +127,7 @@ class CalendarContractWriter(private val context: Context) {
 			val uri = provider.insert(CalendarContract.Calendars.CONTENT_URI, values)
 			uri?.let { id ->
 				val calendarId = ContentUris.parseId(id)
-				storeCalendarKey(calendarId, calendarKey)
+				storeCalendarKey(account, calendarId, calendarKey)
 				calendarId
 			}
 		} catch (e: Exception) {
@@ -161,7 +154,6 @@ class CalendarContractWriter(private val context: Context) {
 	}
 
 	fun deleteCalendar(provider: ContentProviderClient, calendarId: Long) {
-		clearCalendarKey(calendarId)
 		try {
 			provider.delete(
 				ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, calendarId),
