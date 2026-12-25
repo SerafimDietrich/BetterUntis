@@ -184,8 +184,9 @@ class CalendarContractWriter(private val context: Context) {
 		events: List<CalendarEventData>,
 	) {
 		val existingEvents = getExistingEvents(provider, account, calendarId, startTime, endTime)
-		val existingByKey = existingEvents.filter { it.stableKey != null }.associateBy { it.stableKey }
+		val existingByKey = existingEvents.filter { it.stableKey != null }.groupBy { it.stableKey }
 		val keptStableKeys = events.mapTo(mutableSetOf()) { it.stableKey }
+		val duplicateIds = mutableListOf<Long>()
 
 		events.forEach { event ->
 			val values = ContentValues().apply {
@@ -202,8 +203,10 @@ class CalendarContractWriter(private val context: Context) {
 			}
 
 			try {
-				val existing = existingByKey[event.stableKey]
+				val matches = existingByKey[event.stableKey].orEmpty()
+				val existing = matches.firstOrNull()
 				if (existing != null) {
+					duplicateIds.addAll(matches.drop(1).map { it.id })
 					provider.update(
 						asSyncAdapter(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, existing.id), account),
 						values, null, null
@@ -218,6 +221,7 @@ class CalendarContractWriter(private val context: Context) {
 
 		existingEvents.filter { it.stableKey !in keptStableKeys }
 			.forEach { deleteEvent(provider, account, it.id) }
+		duplicateIds.forEach { deleteEvent(provider, account, it) }
 	}
 
 	private fun getExistingEvents(provider: ContentProviderClient, account: Account, calendarId: Long, startTime: LocalDateTime, endTime: LocalDateTime): List<ExistingEvent> {
