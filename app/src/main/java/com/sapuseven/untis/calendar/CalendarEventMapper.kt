@@ -8,8 +8,6 @@ import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.data.database.entities.HolidayEntity
 import com.sapuseven.untis.data.repository.ElementNameResolver
 import com.sapuseven.untis.models.PeriodItem
-import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 class CalendarEventMapper(
@@ -19,8 +17,8 @@ class CalendarEventMapper(
 	companion object {
 		private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-		fun buildStableKey(profileId: Long, calendarKey: String, startTime: LocalDateTime, endTime: LocalDateTime): String =
-			"${profileId}_${calendarKey}_${startTime.toLocalDate()}_${startTime.toLocalTime()}_${endTime.toLocalTime()}"
+		fun buildStableKey(profileId: Long, calendarKey: String, elementId: Long): String =
+			"${profileId}_${calendarKey}_$elementId"
 
 		fun buildCalendarKey(profileId: Long, elementId: Long, elementType: ElementType): String =
 			"${profileId}_${elementType.id}_${elementId}"
@@ -52,7 +50,7 @@ class CalendarEventMapper(
 		val endDateTime = endDate.plusDays(1).atStartOfDay()
 
 		return CalendarEventData(
-			stableKey = buildStableKey(profileId, calendarKey, startDateTime, endDateTime),
+			stableKey = buildStableKey(profileId, calendarKey, holiday.id),
 			calendarKey = calendarKey,
 			title = holiday.longName.ifBlank { holiday.name },
 			description = "",
@@ -76,7 +74,7 @@ class CalendarEventMapper(
 		val description = buildDescription(periodItem, originalSegments)
 
 		return CalendarEventData(
-			stableKey = buildStableKey(profileId, calendarKey, period.startDateTime, period.endDateTime),
+			stableKey = buildStableKey(profileId, calendarKey, period.id),
 			calendarKey = calendarKey,
 			title = title,
 			description = description,

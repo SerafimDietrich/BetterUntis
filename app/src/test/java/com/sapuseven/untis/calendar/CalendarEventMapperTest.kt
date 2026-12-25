@@ -210,16 +210,10 @@ class CalendarEventMapperTest {
 	}
 
 	@Test
-	fun stableKey_containsProfileElementAndTime() {
-		val key = CalendarEventMapper.buildStableKey(
-			1L, "cal1",
-			LocalDateTime.of(2024, 1, 15, 8, 0),
-			LocalDateTime.of(2024, 1, 15, 8, 45),
-		)
+	fun stableKey_containsProfileCalendarAndElement() {
+		val key = CalendarEventMapper.buildStableKey(1L, "cal1", 42L)
 
-		assertThat(key.contains("1"), `is`(true))
-		assertThat(key.contains("cal1"), `is`(true))
-		assertThat(key.contains("2024-01-15"), `is`(true))
+		assertThat(key, `is`("1_cal1_42"))
 	}
 
 	@Test
