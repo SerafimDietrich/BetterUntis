@@ -228,8 +228,8 @@ class CalendarContractWriter(private val context: Context) {
 		val selection = "${CalendarContract.Events.CALENDAR_ID} = ? AND ${CalendarContract.Events.DTSTART} <= ? AND ${CalendarContract.Events.DTEND} >= ?"
 		val selectionArgs = arrayOf(
 			calendarId.toString(),
-			startTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli().toString(),
 			endTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli().toString(),
+			startTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli().toString(),
 		)
 
 		return try {
