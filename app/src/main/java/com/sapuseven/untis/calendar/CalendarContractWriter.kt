@@ -36,7 +36,7 @@ class CalendarContractWriter(private val context: Context) {
 	fun getAllAccounts(): Array<Account> = accountManager.getAccountsByType(ACCOUNT_TYPE)
 
 	fun createAccount(profileId: Long, profileName: String): Account {
-		val account = Account(buildAccountName(profileName), ACCOUNT_TYPE)
+		val account = Account(buildAccountName(profileId, profileName), ACCOUNT_TYPE)
 		accountManager.addAccountExplicitly(account, null, null)
 		accountManager.setUserData(account, USER_DATA_PROFILE_ID, profileId.toString())
 		return account
@@ -49,7 +49,7 @@ class CalendarContractWriter(private val context: Context) {
 	fun getProfileId(account: Account): Long? =
 		accountManager.getUserData(account, USER_DATA_PROFILE_ID)?.toLongOrNull()
 
-	private fun buildAccountName(profileName: String): String = "$ACCOUNT_NAME_PREFIX$profileName"
+	private fun buildAccountName(profileId: Long, profileName: String): String = "$ACCOUNT_NAME_PREFIX$profileName ($profileId)"
 
 	private fun asSyncAdapter(uri: Uri, account: Account): Uri = uri.buildUpon()
 		.appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
