@@ -127,12 +127,20 @@ class CalendarEventMapper(
 			periodItem.isExam() -> lines.add(context.getString(R.string.calendar_sync_event_status_exam))
 		}
 
-		setOf(period.text.lesson, period.text.substitution, period.text.info).forEach { text ->
-			if (text.isNotBlank()) lines.add(text)
+		period.text.lesson.takeIf { it.isNotBlank() }?.let {
+			lines.add(context.getString(R.string.calendar_sync_event_lesson, it))
+		}
+		period.text.substitution.takeIf { it.isNotBlank() }?.let {
+			lines.add(context.getString(R.string.calendar_sync_event_substitution, it))
+		}
+		period.text.info.takeIf { it.isNotBlank() }?.let {
+			lines.add(context.getString(R.string.calendar_sync_event_info, it))
 		}
 
 		period.homeWorks?.forEach { homeWork ->
-			if (homeWork.text.isNotBlank()) lines.add(homeWork.text)
+			homeWork.text.takeIf { it.isNotBlank() }?.let {
+				lines.add(context.getString(R.string.calendar_sync_event_homework, it))
+			}
 			lines.add(
 				context.getString(
 					R.string.homeworks_due_time,
@@ -144,8 +152,15 @@ class CalendarEventMapper(
 		}
 
 		period.exam?.let { exam ->
-			lines.add(exam.name ?: context.getString(R.string.all_exam))
-			exam.text?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
+			lines.add(
+				context.getString(
+					R.string.calendar_sync_event_exam,
+					exam.name ?: context.getString(R.string.all_exam)
+				)
+			)
+			exam.text?.takeIf { it.isNotBlank() }?.let {
+				lines.add(context.getString(R.string.calendar_sync_event_info, it))
+			}
 		}
 
 		if (period.isOnlinePeriod == true) {
