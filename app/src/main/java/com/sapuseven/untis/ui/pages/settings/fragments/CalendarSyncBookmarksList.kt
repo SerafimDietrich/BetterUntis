@@ -173,6 +173,6 @@ private fun UserSettings.Builder.updateCalendarSyncBookmark(
 private fun UserSettings.Builder.removeCalendarSyncBookmark(bookmark: CalendarSyncBookmark) {
 	val index = calendarSyncBookmarksList.indexOfFirst { it.element == bookmark.element }
 	if (index >= 0) {
-		removeCalendarSyncBookmark(index)
+		removeCalendarSyncBookmarks(index)
 	}
 }
