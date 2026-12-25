@@ -263,7 +263,7 @@ class CalendarSyncManager @Inject constructor(
 		val element = desired.element ?: return
 
 		val originalPeriods = try {
-			timetableRepository.timetableSource(user).get(
+			timetableRepository.timetableSource(user, notifyOnUpdate = false).get(
 				params = TimetableRepository.TimetableParams(
 					elementId = element.id,
 					elementType = element.type,

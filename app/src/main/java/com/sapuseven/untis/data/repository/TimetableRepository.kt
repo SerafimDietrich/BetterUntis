@@ -18,7 +18,7 @@ import javax.inject.Inject
 import javax.inject.Named
 
 interface TimetableRepository {
-	fun timetableSource(user: User): CachedSource<TimetableParams, List<Period>>
+	fun timetableSource(user: User, notifyOnUpdate: Boolean = true): CachedSource<TimetableParams, List<Period>>
 	fun periodDataSource(user: User): CachedSource<Set<Period>, PeriodDataResult>
 
 	suspend fun postLessonTopic(user: User, periodId: Long, lessonTopic: String): Result<Boolean>
@@ -46,7 +46,7 @@ class UntisTimetableRepository @Inject constructor(
 	private val userDao: UserDao,
 	private val timetableUpdateNotifier: com.sapuseven.untis.calendar.TimetableUpdateNotifier,
 ) : TimetableRepository {
-	override fun timetableSource(user: User): CachedSource<TimetableRepository.TimetableParams, List<Period>> {
+	override fun timetableSource(user: User, notifyOnUpdate: Boolean): CachedSource<TimetableRepository.TimetableParams, List<Period>> {
 		return CachedSource(
 			source = { params ->
 				val timetableResponse = api.getTimetable(
@@ -60,7 +60,7 @@ class UntisTimetableRepository @Inject constructor(
 					key = user.key
 				)
 				userDao.upsertMasterData(user.id, timetableResponse.masterData)
-				timetableUpdateNotifier.notify(user)
+				if (notifyOnUpdate) timetableUpdateNotifier.notify(user)
 				return@CachedSource timetableResponse.timetable.periods
 			},
 			cache = DiskCache(File(cacheDir, "timetable"), serializer()),
