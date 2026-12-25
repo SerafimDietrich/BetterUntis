@@ -51,7 +51,6 @@ class CalendarEventMapper(
 
 		return CalendarEventData(
 			stableKey = buildStableKey(profileId, calendarKey, holiday.id),
-			calendarKey = calendarKey,
 			title = holiday.longName.ifBlank { holiday.name },
 			description = "",
 			location = "",
@@ -75,7 +74,6 @@ class CalendarEventMapper(
 
 		return CalendarEventData(
 			stableKey = buildStableKey(profileId, calendarKey, period.id),
-			calendarKey = calendarKey,
 			title = title,
 			description = description,
 			location = location,

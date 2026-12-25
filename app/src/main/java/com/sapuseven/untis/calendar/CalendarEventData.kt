@@ -4,7 +4,6 @@ import java.time.LocalDateTime
 
 data class CalendarEventData(
 	val stableKey: String,
-	val calendarKey: String,
 	val title: String,
 	val description: String,
 	val location: String,
