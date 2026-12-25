@@ -27,7 +27,10 @@ import com.sapuseven.untis.mappers.PeriodMerger
 import com.sapuseven.untis.ui.preferences.toPeriodElement
 import crocodile8.universal_cache.FromCache
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.time.LocalDate
@@ -135,19 +138,21 @@ class CalendarSyncManager @Inject constructor(
 			}
 		}
 
-		desiredCalendars.forEach { desired ->
-			val calendar = ensureCalendar(provider, account, desired)
-			if (calendar != null) {
-				when (desired.type) {
-					CalendarType.HOLIDAYS -> syncHolidays(
-						user, userWithData, mapper, provider, account, calendar.id, desired, rangeStart, rangeEnd
-					)
-					CalendarType.PERSONAL, CalendarType.BOOKMARK -> syncCalendarEvents(
-						user, userWithData, mapper, provider, account,
-						calendar.id, desired, rangeStart, rangeEnd
-					)
+		supervisorScope {
+			desiredCalendars.map { desired ->
+				async {
+					val calendar = ensureCalendar(provider, account, desired) ?: return@async
+					when (desired.type) {
+						CalendarType.HOLIDAYS -> syncHolidays(
+							user, userWithData, mapper, provider, account, calendar.id, desired, rangeStart, rangeEnd
+						)
+						CalendarType.PERSONAL, CalendarType.BOOKMARK -> syncCalendarEvents(
+							user, userWithData, mapper, provider, account,
+							calendar.id, desired, rangeStart, rangeEnd
+						)
+					}
 				}
-			}
+			}.awaitAll()
 		}
 	}
 
