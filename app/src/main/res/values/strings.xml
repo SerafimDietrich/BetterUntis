@@ -450,7 +450,6 @@
     <string name="calendar_sync_event_class">Class: %1$s</string>
     <string name="calendar_sync_event_subject">Subject: %1$s</string>
     <string name="calendar_sync_event_room">Room: %1$s</string>
-    <string name="calendar_sync_event_info">Info: %1$s</string>
     <string name="calendar_sync_event_status_cancelled">Cancelled</string>
     <string name="calendar_sync_event_status_exam">Exam</string>
     <string name="calendar_sync_notification_title">Calendar sync failed</string>

@@ -8,6 +8,7 @@ import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.data.database.entities.HolidayEntity
 import com.sapuseven.untis.data.repository.ElementNameResolver
 import com.sapuseven.untis.models.PeriodItem
+import java.time.format.DateTimeFormatter
 
 class CalendarEventMapper(
 	private val context: Context,
@@ -126,9 +127,30 @@ class CalendarEventMapper(
 			periodItem.isExam() -> lines.add(context.getString(R.string.calendar_sync_event_status_exam))
 		}
 
-		val info = period.text.info
-		if (info.isNotBlank()) {
-			lines.add(context.getString(R.string.calendar_sync_event_info, info))
+		setOf(period.text.lesson, period.text.substitution, period.text.info).forEach { text ->
+			if (text.isNotBlank()) lines.add(text)
+		}
+
+		period.homeWorks?.forEach { homeWork ->
+			if (homeWork.text.isNotBlank()) lines.add(homeWork.text)
+			lines.add(
+				context.getString(
+					R.string.homeworks_due_time,
+					homeWork.endDate.format(
+						DateTimeFormatter.ofPattern(context.getString(R.string.homeworks_due_time_format))
+					)
+				)
+			)
+		}
+
+		period.exam?.let { exam ->
+			lines.add(exam.name ?: context.getString(R.string.all_exam))
+			exam.text?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
+		}
+
+		if (period.isOnlinePeriod == true) {
+			lines.add(context.getString(R.string.all_lesson_online))
+			period.onlinePeriodLink?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
 		}
 
 		return lines.joinToString("\n")
