@@ -13,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -92,7 +93,7 @@ class CalendarAccountManager @Inject constructor(
 	}
 
 	private fun schedulePeriodicSync(account: Account, intervalMinutes: Int) {
-		val intervalMillis = intervalMinutes * 60 * 1000L
+		val intervalMillis = TimeUnit.MINUTES.toMillis(intervalMinutes.toLong())
 		ContentResolver.setSyncAutomatically(account, CalendarContractWriter.AUTHORITY, true)
 		ContentResolver.addPeriodicSync(
 			account,

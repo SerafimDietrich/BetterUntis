@@ -24,6 +24,7 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,7 +38,7 @@ class CalendarProfileSyncer @Inject constructor(
 	companion object {
 		private const val TAG = "CalendarProfileSyncer"
 		private const val FETCH_TIMEOUT_MS = 15_000L
-		private const val CACHE_MAX_AGE_MS = 60 * 60 * 1000L
+		private val CACHE_MAX_AGE_MS = TimeUnit.HOURS.toMillis(1)
 	}
 
 	suspend fun syncProfile(

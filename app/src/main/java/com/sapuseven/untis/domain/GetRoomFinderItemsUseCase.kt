@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 interface GetRoomFinderItemsUseCase {
@@ -36,7 +37,7 @@ class GetRoomFinderItemsUseCaseImpl @Inject constructor(
 	private val rooms = masterDataRepository.userData?.rooms ?: emptyList()
 
 	companion object {
-		private const val ONE_HOUR: Long = 60 * 60 * 1000
+		private val ONE_HOUR: Long = TimeUnit.HOURS.toMillis(1)
 	}
 
 	private val roomData: MutableMap<RoomEntity, List<Boolean>> = mutableMapOf()

@@ -28,6 +28,7 @@ class CalendarContractWriter(private val context: Context) {
 		const val ACCOUNT_NAME_PREFIX: String = "BetterUntis: "
 		const val USER_DATA_PROFILE_ID: String = "profileId"
 		private const val USER_DATA_CALENDAR_KEY_PREFIX = "cal_"
+		private const val CALENDAR_TIMEZONE_COLUMN = "calendar_timezone"
 	}
 
 	private val accountManager: AccountManager = AccountManager.get(context)
@@ -124,7 +125,7 @@ class CalendarContractWriter(private val context: Context) {
 			put(CalendarContract.Calendars.CALENDAR_COLOR, color)
 			put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_READ)
 			put(CalendarContract.Calendars.CALENDAR_LOCATION, "")
-			put("calendar_timezone", ZoneId.systemDefault().id)
+			put(CALENDAR_TIMEZONE_COLUMN, ZoneId.systemDefault().id)
 			put(CalendarContract.Calendars.VISIBLE, 1)
 			put(CalendarContract.Calendars.SYNC_EVENTS, 1)
 		}
