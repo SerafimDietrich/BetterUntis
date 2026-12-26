@@ -30,12 +30,13 @@ jobs:
         with:
           cache-read-only: true
 
-      - name: Run unit tests
-        if: matrix.target == 'Gms'
-        run: ./gradlew testGmsDebugUnitTest :api:test
-
-      - name: Assemble ${{ matrix.target }} debug APK
-        run: ./gradlew assemble${{ matrix.target }}Debug
+      - name: Test and assemble ${{ matrix.target }} debug APK
+        run: |
+          if [ "${{ matrix.target }}" = "Gms" ]; then
+            ./gradlew testGmsDebugUnitTest :api:test assembleGmsDebug
+          else
+            ./gradlew assembleFossDebug
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
