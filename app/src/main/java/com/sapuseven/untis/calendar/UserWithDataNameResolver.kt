@@ -6,25 +6,29 @@ import com.sapuseven.untis.data.repository.ElementNameResolver
 import com.sapuseven.untis.models.PeriodItem.Companion.ELEMENT_NAME_UNKNOWN
 
 class UserWithDataNameResolver(
-	private val userData: UserWithData,
+	userData: UserWithData,
 ) : ElementNameResolver {
+	private val classes = userData.klassen.associateBy { it.id }
+	private val teachers = userData.teachers.associateBy { it.id }
+	private val subjects = userData.subjects.associateBy { it.id }
+	private val rooms = userData.rooms.associateBy { it.id }
 
 	override fun getShortName(id: Long, type: ElementType?, default: String): String {
 		return when (type) {
-			ElementType.CLASS -> userData.klassen.find { it.id == id }?.name
-			ElementType.TEACHER -> userData.teachers.find { it.id == id }?.name
-			ElementType.SUBJECT -> userData.subjects.find { it.id == id }?.name
-			ElementType.ROOM -> userData.rooms.find { it.id == id }?.name
+			ElementType.CLASS -> classes[id]?.name
+			ElementType.TEACHER -> teachers[id]?.name
+			ElementType.SUBJECT -> subjects[id]?.name
+			ElementType.ROOM -> rooms[id]?.name
 			else -> null
 		} ?: default
 	}
 
 	override fun getLongName(id: Long, type: ElementType, default: String): String {
 		return when (type) {
-			ElementType.CLASS -> userData.klassen.find { it.id == id }?.longName
-			ElementType.TEACHER -> userData.teachers.find { it.id == id }?.let { "${it.firstName} ${it.lastName}" }
-			ElementType.SUBJECT -> userData.subjects.find { it.id == id }?.longName
-			ElementType.ROOM -> userData.rooms.find { it.id == id }?.longName
+			ElementType.CLASS -> classes[id]?.longName
+			ElementType.TEACHER -> teachers[id]?.let { "${it.firstName} ${it.lastName}" }
+			ElementType.SUBJECT -> subjects[id]?.longName
+			ElementType.ROOM -> rooms[id]?.longName
 			else -> null
 		} ?: default
 	}
