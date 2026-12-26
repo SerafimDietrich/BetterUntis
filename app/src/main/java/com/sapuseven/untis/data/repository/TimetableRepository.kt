@@ -14,6 +14,7 @@ import kotlinx.serialization.serializer
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Named
 
@@ -46,41 +47,57 @@ class UntisTimetableRepository @Inject constructor(
 	private val userDao: UserDao,
 	private val timetableUpdateNotifier: TimetableUpdateNotifier,
 ) : TimetableRepository {
+	private val timetableCache: DiskCache<TimetableRepository.TimetableParams, List<Period>> by lazy {
+		DiskCache(File(cacheDir, "timetable"), serializer())
+	}
+	private val periodDataCache: DiskCache<Set<Period>, PeriodDataResult> by lazy {
+		DiskCache(File(cacheDir, "periodData"), serializer())
+	}
+	private val timetableSources = ConcurrentHashMap<Pair<Long, Boolean>, CachedSource<TimetableRepository.TimetableParams, List<Period>>>()
+	private val periodDataSources = ConcurrentHashMap<Long, CachedSource<Set<Period>, PeriodDataResult>>()
+
 	override fun timetableSource(user: User, notifyOnUpdate: Boolean): CachedSource<TimetableRepository.TimetableParams, List<Period>> {
-		return CachedSource(
+		val key = user.id to notifyOnUpdate
+		timetableSources[key]?.let { return it }
+		val source = CachedSource(
 			source = { params ->
+				val currentUser = userDao.getByIdWithData(user.id)?.user ?: user
 				val timetableResponse = api.getTimetable(
 					id = params.elementId,
 					type = params.elementType,
 					startDate = params.startDate,
 					endDate = params.endDate,
-					masterDataTimestamp = user.masterDataTimestamp,
-					apiUrl = user.jsonRpcApiUrl.toString(),
-					user = user.user,
-					key = user.key
+					masterDataTimestamp = currentUser.masterDataTimestamp,
+					apiUrl = currentUser.jsonRpcApiUrl.toString(),
+					user = currentUser.user,
+					key = currentUser.key
 				)
-				userDao.upsertMasterData(user.id, timetableResponse.masterData)
-				if (notifyOnUpdate) timetableUpdateNotifier.notify(user)
+				userDao.upsertMasterData(currentUser.id, timetableResponse.masterData)
+				if (notifyOnUpdate) timetableUpdateNotifier.notify(currentUser)
 				return@CachedSource timetableResponse.timetable.periods
 			},
-			cache = DiskCache(File(cacheDir, "timetable"), serializer()),
+			cache = timetableCache,
 			timeProvider = timeProvider
 		)
+		return timetableSources.putIfAbsent(key, source) ?: source
 	}
 
 	override fun periodDataSource(user: User): CachedSource<Set<Period>, PeriodDataResult> {
-		return CachedSource(
+		periodDataSources[user.id]?.let { return it }
+		val source = CachedSource(
 			source = { params ->
+				val currentUser = userDao.getByIdWithData(user.id)?.user ?: user
 				api.getPeriodData(
 					periodIds = params.map { it.id }.toSet(),
-					apiUrl = user.jsonRpcApiUrl.toString(),
-					user = user.user,
-					key = user.key
+					apiUrl = currentUser.jsonRpcApiUrl.toString(),
+					user = currentUser.user,
+					key = currentUser.key
 				)
 			},
-			cache = DiskCache(File(cacheDir, "periodData"), serializer()),
+			cache = periodDataCache,
 			timeProvider = timeProvider
 		)
+		return periodDataSources.putIfAbsent(user.id, source) ?: source
 	}
 
 	override suspend fun postLessonTopic(user: User, periodId: Long, lessonTopic: String): Result<Boolean> {
