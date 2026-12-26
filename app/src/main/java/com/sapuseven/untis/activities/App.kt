@@ -9,8 +9,8 @@ import androidx.work.WorkManager
 import com.sapuseven.untis.helpers.analytics.initSentry
 import com.sapuseven.untis.data.repository.GlobalSettingsRepository
 import com.sapuseven.untis.calendar.CalendarAccountManager
-import com.sapuseven.untis.calendar.ProfileDeletionNotifier
-import com.sapuseven.untis.calendar.TimetableUpdateNotifier
+import com.sapuseven.untis.data.repository.ProfileDeletionNotifier
+import com.sapuseven.untis.data.repository.TimetableUpdateNotifier
 import com.sapuseven.untis.workers.DailyWorker
 import com.sapuseven.untis.workers.DailyWorker.Companion.TAG_DAILY_WORK
 import dagger.hilt.android.HiltAndroidApp

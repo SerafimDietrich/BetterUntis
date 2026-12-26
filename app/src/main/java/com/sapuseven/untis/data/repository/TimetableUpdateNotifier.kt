@@ -1,4 +1,4 @@
-package com.sapuseven.untis.calendar
+package com.sapuseven.untis.data.repository
 
 import com.sapuseven.untis.data.database.entities.User
 import javax.inject.Inject
