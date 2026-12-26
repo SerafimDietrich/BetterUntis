@@ -29,7 +29,10 @@ object PeriodMerger {
 
 			val day = endDateTime.dayOfWeek.value - firstDayOfWeek.value
 
-			if (day < 0 || day >= days.size) return@forEach
+			if (day < 0 || day >= days.size) {
+				leftover.add(item)
+				return@forEach
+			}
 
 			val thisUnitStartIndex = unitStartIndices[day][startDateTime.toLocalTime().truncatedTo(ChronoUnit.MINUTES)] ?: -1
 			val thisUnitEndIndex = unitEndIndices[day][endDateTime.toLocalTime().truncatedTo(ChronoUnit.MINUTES)] ?: -1

@@ -154,12 +154,50 @@ class PeriodMergerTest {
 	}
 
 	@Test
-	fun mergePeriods_emptyGrid_periodsDropped() {
+	fun mergePeriods_dayOutsideGrid_goesToLeftover() {
+		// Grid only has Monday; period is on Tuesday
+		val grid = listOf(
+			Day(
+				day = DayOfWeek.MONDAY,
+				units = listOf(Unit(label = "1", startTime = LocalTime.of(8, 0), endTime = LocalTime.of(8, 45)))
+			)
+		)
+		// 2024-01-16 is a Tuesday
+		val p1 = createPeriod(id = 1L, day = 16, startHour = 8, startMinute = 0, endHour = 8, endMinute = 45)
+
+		val result = PeriodMerger.mergePeriods(listOf(p1), grid)
+
+		assertThat(result.size, `is`(1))
+		assertThat(result[0].id, `is`(1L))
+	}
+
+	@Test
+	fun mergePeriods_weekendPeriodWithWeekdayGrid_goesToLeftover() {
+		// Weekday-only grid (Mon-Fri)
+		val grid = listOf(
+			Day(DayOfWeek.MONDAY, listOf(Unit("1", LocalTime.of(8, 0), LocalTime.of(8, 45)))),
+			Day(DayOfWeek.TUESDAY, listOf(Unit("1", LocalTime.of(8, 0), LocalTime.of(8, 45)))),
+			Day(DayOfWeek.WEDNESDAY, listOf(Unit("1", LocalTime.of(8, 0), LocalTime.of(8, 45)))),
+			Day(DayOfWeek.THURSDAY, listOf(Unit("1", LocalTime.of(8, 0), LocalTime.of(8, 45)))),
+			Day(DayOfWeek.FRIDAY, listOf(Unit("1", LocalTime.of(8, 0), LocalTime.of(8, 45)))),
+		)
+		// 2024-01-20 is a Saturday
+		val p1 = createPeriod(id = 1L, day = 20, startHour = 8, startMinute = 0, endHour = 8, endMinute = 45)
+
+		val result = PeriodMerger.mergePeriods(listOf(p1), grid)
+
+		assertThat(result.size, `is`(1))
+		assertThat(result[0].id, `is`(1L))
+	}
+
+	@Test
+	fun mergePeriods_emptyGrid_allPeriodsGoToLeftover() {
 		val p1 = createPeriod(id = 1L, startHour = 8, startMinute = 0, endHour = 8, endMinute = 45)
 
 		val result = PeriodMerger.mergePeriods(listOf(p1), emptyList())
 
-		assertThat(result.size, `is`(0))
+		assertThat(result.size, `is`(1))
+		assertThat(result[0].id, `is`(1L))
 	}
 
 	@Test
