@@ -49,9 +49,6 @@ class App : Application(), Configuration.Provider {
 			)
 		}
 
-		// Register calendar sync as a listener for timetable updates.
-		// When timetable data is fetched from the server, immediately push
-		// the changes to the calendar provider.
 		timetableUpdateNotifier.register { user ->
 			calendarAccountManager.requestSyncDebounced(user.id)
 		}
