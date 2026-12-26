@@ -53,11 +53,11 @@ class App : Application(), Configuration.Provider {
 		// When timetable data is fetched from the server, immediately push
 		// the changes to the calendar provider.
 		timetableUpdateNotifier.register { user ->
-			calendarAccountManager.requestSync(user.id)
+			ioScope.launch { calendarAccountManager.requestSync(user.id) }
 		}
 
 		profileDeletionNotifier.register { userId ->
-			calendarAccountManager.deleteAccountForProfile(userId)
+			ioScope.launch { calendarAccountManager.deleteAccountForProfile(userId) }
 		}
 
 		GlobalScope.launch {
