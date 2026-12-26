@@ -94,14 +94,7 @@ class CalendarAccountManager @Inject constructor(
 					Log.w(TAG, "onSettingsChanged: could not ensure account")
 					return@withContext
 				}
-				val intervalMinutes = when (userSettings.calendarSyncInterval) {
-					CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_15 -> 15
-					CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_30 -> 30
-					CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_60 -> 60
-					CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_240 -> 240
-					else -> 60
-				}
-				schedulePeriodicSync(account, intervalMinutes)
+				schedulePeriodicSync(account, userSettings.calendarSyncInterval.toMinutes())
 				requestSync(userId)
 			} else {
 				deleteAccountForProfile(userId)
@@ -119,4 +112,12 @@ class CalendarAccountManager @Inject constructor(
 			intervalMillis
 		)
 	}
+}
+
+fun CalendarSyncInterval.toMinutes(): Int = when (this) {
+	CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_15 -> 15
+	CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_30 -> 30
+	CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_60 -> 60
+	CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_240 -> 240
+	else -> 60
 }

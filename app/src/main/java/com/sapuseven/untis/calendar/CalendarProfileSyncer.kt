@@ -38,7 +38,6 @@ class CalendarProfileSyncer @Inject constructor(
 	companion object {
 		private const val TAG = "CalendarProfileSyncer"
 		private const val FETCH_TIMEOUT_MS = 15_000L
-		private val CACHE_MAX_AGE_MS = TimeUnit.HOURS.toMillis(1)
 	}
 
 	suspend fun syncProfile(
@@ -52,6 +51,7 @@ class CalendarProfileSyncer @Inject constructor(
 		val mapper = CalendarEventMapper(context, nameResolver)
 
 		val (rangeStart, rangeEnd) = computeTimeRange(userSettings, userWithData)
+		val cacheMaxAge = TimeUnit.MINUTES.toMillis(userSettings.calendarSyncInterval.toMinutes())
 
 		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData, nameResolver)
 
@@ -76,7 +76,7 @@ class CalendarProfileSyncer @Inject constructor(
 						)
 						CalendarType.PERSONAL, CalendarType.BOOKMARK -> syncCalendarEvents(
 							user, userWithData, mapper, provider, account,
-							calendar.id, desired, rangeStart, rangeEnd
+							calendar.id, desired, rangeStart, rangeEnd, cacheMaxAge
 						)
 					}
 				}
@@ -195,10 +195,11 @@ class CalendarProfileSyncer @Inject constructor(
 		desired: DesiredCalendar,
 		rangeStart: LocalDate,
 		rangeEnd: LocalDate,
+		cacheMaxAge: Long,
 	) {
 		val element = desired.element ?: return
 
-		val originalPeriods = fetchTimetable(user, element, rangeStart, rangeEnd, CACHE_MAX_AGE_MS)
+		val originalPeriods = fetchTimetable(user, element, rangeStart, rangeEnd, cacheMaxAge)
 			?: fetchTimetable(user, element, rangeStart, rangeEnd, Long.MAX_VALUE)
 			?: return
 
