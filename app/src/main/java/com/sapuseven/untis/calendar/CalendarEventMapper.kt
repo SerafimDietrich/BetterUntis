@@ -3,7 +3,6 @@ package com.sapuseven.untis.calendar
 import android.content.Context
 import com.sapuseven.untis.R
 import com.sapuseven.untis.api.model.untis.enumeration.ElementType
-import com.sapuseven.untis.api.model.untis.enumeration.PeriodState
 import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.data.database.entities.HolidayEntity
 import com.sapuseven.untis.data.repository.ElementNameResolver
