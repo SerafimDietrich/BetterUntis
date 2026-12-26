@@ -51,7 +51,7 @@ class CalendarProfileSyncer @Inject constructor(
 		val mapper = CalendarEventMapper(context, nameResolver)
 
 		val (rangeStart, rangeEnd) = computeTimeRange(userSettings, userWithData)
-		val cacheMaxAge = TimeUnit.MINUTES.toMillis(userSettings.calendarSyncInterval.toMinutes())
+		val cacheMaxAge = TimeUnit.MINUTES.toMillis(userSettings.calendarSyncInterval.toMinutes().toLong())
 
 		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData, nameResolver)
 
