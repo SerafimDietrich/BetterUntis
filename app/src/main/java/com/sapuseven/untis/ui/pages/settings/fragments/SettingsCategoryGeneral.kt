@@ -20,6 +20,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.sapuseven.compose.protostore.ui.preferences.Preference
 import com.sapuseven.compose.protostore.ui.preferences.PreferenceGroup
+import com.sapuseven.compose.protostore.ui.preferences.SliderPreference
 import com.sapuseven.compose.protostore.ui.preferences.SwitchPreference
 import com.sapuseven.untis.BuildConfig
 import com.sapuseven.untis.R
@@ -52,38 +53,18 @@ fun SettingsCategoryGeneral(viewModel: SettingsScreenViewModel) {
 		onValueChange = { flingEnable = it }
 	)*/
 
-	/* Not supported yet
 	PreferenceGroup(stringResource(R.string.preference_category_general_week_display)) {
-		WeekRangePreference(
-			title = { Text(stringResource(R.string.preference_week_custom_range)) },
-			settingsRepository = viewModel.repository,
-			value = { it.weekCustomRangeList.toSet() },
-			onValueChange = {
-				clearWeekCustomRange()
-				addAllWeekCustomRange(it)
-			}
-		)
-
-		SwitchPreference(
-			title = { Text(stringResource(R.string.preference_week_snap_to_days)) },
-			summary = { Text(stringResource(R.string.preference_week_snap_to_days_summary)) },
-			settingsRepository = viewModel.repository,
-			value = { it.weekSnapToDays },
-			onValueChange = { weekSnapToDays = it }
-		)
-
 		SliderPreference(
 			title = { Text(stringResource(R.string.preference_week_display_length)) },
 			summary = { Text(stringResource(R.string.preference_week_display_length_summary)) },
-			valueRange = 0f..7f,
-			steps = 6,
-			enabledCondition = { it.weekSnapToDays },
+			valueRange = 5f..7f,
+			steps = 0,
 			showSeekBarValue = true,
-			settingsRepository = viewModel.repository,
-			value = { it.weekCustomLength },
+			settingsRepository = viewModel.userSettingsRepository,
+			value = { if (it.weekCustomLength == 0f) 5f else it.weekCustomLength },
 			onValueChange = { weekCustomLength = it }
 		)
-	}*/
+	}
 
 	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 		val visible by viewModel.userSettingsRepository.getSettings().map { it.automuteEnable }.collectAsState(initial = false)

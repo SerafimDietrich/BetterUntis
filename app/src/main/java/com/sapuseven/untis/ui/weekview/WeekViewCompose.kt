@@ -831,7 +831,7 @@ fun <T> WeekViewCompose(
 			datePickerDialogLastSelection = it
 
 			scope.launch {
-				val targetPage = (startPage + pageIndexForDate(date = it)).toInt()
+				val targetPage = (startPage + pageIndexForDate(date = it, weekLength = weekLogicService.weekLength)).toInt()
 				pagerState.animateScrollToPage(targetPage)
 			}
 		}
