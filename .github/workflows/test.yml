@@ -30,6 +30,10 @@ jobs:
         with:
           cache-read-only: true
 
+      - name: Run unit tests
+        if: matrix.target == 'Gms'
+        run: ./gradlew testGmsDebugUnitTest :api:test
+
       - name: Assemble ${{ matrix.target }} debug APK
         run: ./gradlew assemble${{ matrix.target }}Debug
 
