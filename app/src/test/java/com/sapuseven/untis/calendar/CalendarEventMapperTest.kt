@@ -34,8 +34,7 @@ class CalendarEventMapperTest {
 		`when`(context.getString(R.string.calendar_sync_event_exam_prefix)).thenReturn("[Exam] ")
 		`when`(context.getString(R.string.calendar_sync_event_teacher, "Teacher Long")).thenReturn("Teacher: Teacher Long")
 		`when`(context.getString(R.string.calendar_sync_event_class, "Class 10A")).thenReturn("Class: Class 10A")
-		`when`(context.getString(R.string.calendar_sync_event_status_cancelled)).thenReturn("Cancelled")
-		`when`(context.getString(R.string.calendar_sync_event_status_exam)).thenReturn("Exam")
+		`when`(context.getString(R.string.calendar_sync_event_info, "Room change")).thenReturn("Info: Room change")
 
 		// Stub master data names
 		`when`(masterDataRepository.getShortName(1L, ElementType.SUBJECT)).thenReturn("MATH")
