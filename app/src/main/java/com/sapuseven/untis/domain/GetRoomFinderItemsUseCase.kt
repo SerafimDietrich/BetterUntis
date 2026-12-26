@@ -6,6 +6,7 @@ import com.sapuseven.untis.api.model.untis.timetable.Period
 import com.sapuseven.untis.data.repository.UserRepository
 import com.sapuseven.untis.data.database.entities.RoomEntity
 import com.sapuseven.untis.data.database.entities.RoomFinderDao
+import com.sapuseven.untis.data.database.entities.User
 import com.sapuseven.untis.data.repository.MasterDataRepository
 import com.sapuseven.untis.data.repository.TimetableRepository
 import com.sapuseven.untis.models.RoomFinderItem
@@ -14,6 +15,7 @@ import crocodile8.universal_cache.FromCache
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -40,24 +42,27 @@ class GetRoomFinderItemsUseCaseImpl @Inject constructor(
 	private val roomData: MutableMap<RoomEntity, List<Boolean>> = mutableMapOf()
 
 	@OptIn(ExperimentalCoroutinesApi::class)
-	override operator fun invoke(): Flow<List<RoomFinderItem>> = roomFinderDao.getAllByUserId(userRepository.currentUser!!.id)
-		.mapNotNull { roomFinderEntities ->
-			roomFinderEntities?.mapNotNull { roomFinderEntity ->
-				rooms.find { it.id == roomFinderEntity.id }
+	override operator fun invoke(): Flow<List<RoomFinderItem>> {
+		val currentUser = userRepository.currentUser ?: return emptyFlow()
+		return roomFinderDao.getAllByUserId(currentUser.id)
+			.mapNotNull { roomFinderEntities ->
+				roomFinderEntities?.mapNotNull { roomFinderEntity ->
+					rooms.find { it.id == roomFinderEntity.id }
+				}
 			}
-		}
-		.flatMapLatest { roomEntities ->
-			flow {
-				emitRoomData(roomEntities)
+			.flatMapLatest { roomEntities ->
+				flow {
+					emitRoomData(roomEntities)
 
-				roomEntities.forEach { roomEntity ->
-					fetchRoomStates(roomEntity).collect {
-						roomData[roomEntity] = it
-						emitRoomData(roomEntities)
+					roomEntities.forEach { roomEntity ->
+						fetchRoomStates(currentUser, roomEntity).collect {
+							roomData[roomEntity] = it
+							emitRoomData(roomEntities)
+						}
 					}
 				}
 			}
-		}
+	}
 
 	private suspend fun FlowCollector<List<RoomFinderItem>>.emitRoomData(roomEntities: List<RoomEntity>) {
 		emit(roomEntities.map { roomEntity ->
@@ -65,9 +70,8 @@ class GetRoomFinderItemsUseCaseImpl @Inject constructor(
 		})
 	}
 
-	private fun fetchRoomStates(room: RoomEntity): Flow<List<Boolean>> {
+	private fun fetchRoomStates(currentUser: User, room: RoomEntity): Flow<List<Boolean>> {
 		val startDate = weekLogicService.currentWeekStartDate()
-		val currentUser = userRepository.currentUser!!
 
 		return timetableRepository.timetableSource(currentUser).get(
 			params = TimetableRepository.TimetableParams(
@@ -78,11 +82,11 @@ class GetRoomFinderItemsUseCaseImpl @Inject constructor(
 			fromCache = FromCache.IF_HAVE, // Use a conservative caching strategy to reduce API request count
 			maxAge = ONE_HOUR,
 			additionalKey = currentUser.id
-		).map(::mapPeriodsToBooleanList)
+		).map { periods -> mapPeriodsToBooleanList(currentUser, periods) }
 	}
 
-	private fun mapPeriodsToBooleanList(periods: List<Period>): List<Boolean> {
-		return userRepository.currentUser!!.timeGrid.days.flatMap { day ->
+	private fun mapPeriodsToBooleanList(currentUser: User, periods: List<Period>): List<Boolean> {
+		return currentUser.timeGrid.days.flatMap { day ->
 			day.units.map { unit ->
 				periods.any { period ->
 					!period.`is`(PeriodState.CANCELLED) &&
