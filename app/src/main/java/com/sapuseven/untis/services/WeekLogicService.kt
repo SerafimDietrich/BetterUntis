@@ -1,9 +1,13 @@
 package com.sapuseven.untis.services
 
+import com.sapuseven.untis.data.repository.UserRepository
 import com.sapuseven.untis.data.repository.UserSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.DayOfWeek
@@ -18,6 +22,7 @@ interface WeekLogicService {
 
 class WeekLogicServiceImpl @Inject constructor(
 	val clock: Clock,
+	userRepository: UserRepository,
 	settingsRepository: UserSettingsRepository,
 ) : WeekLogicService {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -27,10 +32,13 @@ class WeekLogicServiceImpl @Inject constructor(
 
 	init {
 		scope.launch {
-			settingsRepository.getAllSettings().collect { settings ->
-				val userSettings = settings.userSettingsMap.values.firstOrNull()
-				cachedWeekLength = if (userSettings?.weekCustomLength == 7.0f) 7 else 5
-			}
+			userRepository.userState
+				.map { (it as? UserRepository.UserState.User)?.user?.id }
+				.filterNotNull()
+				.flatMapLatest { userId -> settingsRepository.getSettings(userId) }
+				.collect { settings ->
+					cachedWeekLength = if (settings.weekCustomLength == 7.0f) 7 else 5
+				}
 		}
 	}
 
