@@ -53,7 +53,7 @@ class CalendarProfileSyncer @Inject constructor(
 
 		val (rangeStart, rangeEnd) = computeTimeRange(userSettings, userWithData)
 
-		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData)
+		val desiredCalendars = buildDesiredCalendars(user, userSettings, userWithData, nameResolver)
 
 		val existingCalendars = writer.getCalendars(provider, account)
 		val desiredKeys = desiredCalendars.map { it.key }.toSet()
@@ -62,11 +62,14 @@ class CalendarProfileSyncer @Inject constructor(
 				writer.deleteCalendar(provider, account, existing.id)
 			}
 		}
+		val calendarsByKey = existingCalendars.mapNotNull { calendar ->
+			calendar.calendarKey?.let { it to calendar }
+		}.toMap()
 
 		supervisorScope {
 			desiredCalendars.map { desired ->
 				async {
-					val calendar = ensureCalendar(provider, account, desired) ?: return@async
+					val calendar = ensureCalendar(provider, account, desired, calendarsByKey) ?: return@async
 					when (desired.type) {
 						CalendarType.HOLIDAYS -> syncHolidays(
 							user, userWithData, mapper, provider, account, calendar.id, desired, rangeStart, rangeEnd
@@ -95,6 +98,7 @@ class CalendarProfileSyncer @Inject constructor(
 		user: User,
 		userSettings: UserSettings,
 		userWithData: UserWithData,
+		nameResolver: UserWithDataNameResolver,
 	): List<DesiredCalendar> {
 		val result = mutableListOf<DesiredCalendar>()
 
@@ -105,7 +109,7 @@ class CalendarProfileSyncer @Inject constructor(
 			result.add(DesiredCalendar(
 				key = CalendarEventMapper.buildCalendarKey(user.id, personalElement.id, personalElement.type),
 				element = personalElement,
-				displayName = resolveElementShortName(userWithData, personalElement),
+				displayName = nameResolver.getShortName(personalElement.id, personalElement.type, personalElement.id.toString()),
 				color = userSettings.calendarSyncPersonalColor.takeIf { it != 0 }
 					?: resolveDefaultColor(userWithData, personalElement),
 				type = CalendarType.PERSONAL,
@@ -121,7 +125,7 @@ class CalendarProfileSyncer @Inject constructor(
 				result.add(DesiredCalendar(
 					key = CalendarEventMapper.buildCalendarKey(user.id, element.id, element.type),
 					element = element,
-					displayName = resolveElementShortName(userWithData, element),
+					displayName = nameResolver.getShortName(element.id, element.type, element.id.toString()),
 					color = config?.color?.takeIf { it != 0 }
 						?: resolveDefaultColor(userWithData, element),
 					type = CalendarType.BOOKMARK,
@@ -144,14 +148,15 @@ class CalendarProfileSyncer @Inject constructor(
 		provider: ContentProviderClient,
 		account: Account,
 		desired: DesiredCalendar,
+		calendarsByKey: Map<String, CalendarContractWriter.CalendarInfo>,
 	): CalendarContractWriter.CalendarInfo? {
-		val existing = writer.findCalendarByKey(provider, account, desired.key)
+		val existing = calendarsByKey[desired.key]
 		if (existing != null) {
 			writer.updateCalendar(provider, account, existing.id, desired.displayName, desired.color)
 			return existing
 		}
-		val id = writer.createCalendar(provider, account, desired.displayName, desired.color, desired.key)
-		return id?.let { writer.getCalendars(provider, account).firstOrNull { cal -> cal.id == it } }
+		val id = writer.createCalendar(provider, account, desired.displayName, desired.color, desired.key) ?: return null
+		return CalendarContractWriter.CalendarInfo(id, account, desired.displayName, desired.key)
 	}
 
 	private fun syncHolidays(
@@ -266,16 +271,6 @@ class CalendarProfileSyncer @Inject constructor(
 			}
 			else -> weekStart to weekStart.plusWeeks(4)
 		}
-	}
-
-	private fun resolveElementShortName(userWithData: UserWithData, element: PeriodElement): String {
-		return when (element.type) {
-			ElementType.CLASS -> userWithData.klassen.find { it.id == element.id }?.name
-			ElementType.TEACHER -> userWithData.teachers.find { it.id == element.id }?.name
-			ElementType.SUBJECT -> userWithData.subjects.find { it.id == element.id }?.name
-			ElementType.ROOM -> userWithData.rooms.find { it.id == element.id }?.name
-			else -> null
-		} ?: element.id.toString()
 	}
 
 	private fun resolveDefaultColor(userWithData: UserWithData, element: PeriodElement): Int {

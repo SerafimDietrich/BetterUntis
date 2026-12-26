@@ -66,11 +66,6 @@ class CalendarContractWriter(private val context: Context) {
 	private fun getCalendarKey(account: Account, calendarId: Long): String? =
 		accountManager.getUserData(account, USER_DATA_CALENDAR_KEY_PREFIX + calendarId)
 
-	fun findCalendarByKey(provider: ContentProviderClient, account: Account, calendarKey: String): CalendarInfo? {
-		return getCalendars(provider, account).firstOrNull { getCalendarKey(account, it.id) == calendarKey }
-	}
-
-
 	data class CalendarInfo(
 		val id: Long,
 		val account: Account,
