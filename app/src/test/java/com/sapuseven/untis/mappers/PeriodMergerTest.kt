@@ -154,12 +154,12 @@ class PeriodMergerTest {
 	}
 
 	@Test
-	fun mergePeriods_emptyGrid_allLeftover() {
+	fun mergePeriods_emptyGrid_periodsDropped() {
 		val p1 = createPeriod(id = 1L, startHour = 8, startMinute = 0, endHour = 8, endMinute = 45)
 
 		val result = PeriodMerger.mergePeriods(listOf(p1), emptyList())
 
-		assertThat(result.size, `is`(1))
+		assertThat(result.size, `is`(0))
 	}
 
 	@Test

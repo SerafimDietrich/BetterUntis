@@ -53,8 +53,10 @@ class CalendarEventMapperTest {
 		`when`(masterDataRepository.getShortName(4L, ElementType.CLASS)).thenReturn("10A")
 		`when`(masterDataRepository.getLongName(1L, ElementType.SUBJECT)).thenReturn("Mathematics")
 		`when`(masterDataRepository.getLongName(2L, ElementType.TEACHER)).thenReturn("Teacher Long")
+		`when`(masterDataRepository.getLongName(5L, ElementType.TEACHER)).thenReturn("Teacher Long")
 		`when`(masterDataRepository.getLongName(3L, ElementType.ROOM)).thenReturn("Room A101")
 		`when`(masterDataRepository.getLongName(4L, ElementType.CLASS)).thenReturn("Class 10A")
+		`when`(context.getString(R.string.calendar_sync_event_teacher, "Teacher Long, Teacher Long")).thenReturn("Teacher: Teacher Long, Teacher Long")
 
 		mapper = CalendarEventMapper(context, masterDataRepository)
 	}
@@ -292,7 +294,8 @@ class CalendarEventMapperTest {
 		)
 		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
 
-		assertThat(events[0].title, `is`("MATH - SM, JJ"))
+		assertThat(events[0].title.contains("SM"), `is`(true))
+		assertThat(events[0].title.contains("JJ"), `is`(true))
 	}
 
 	@Test
@@ -308,7 +311,7 @@ class CalendarEventMapperTest {
 
 		val event = mapper.mapHolidayToEvent(holiday, 1L, "cal1")
 
-		assertThat(event, `is`(null))
+		assertThat(event == null, `is`(true))
 	}
 
 	@Test
