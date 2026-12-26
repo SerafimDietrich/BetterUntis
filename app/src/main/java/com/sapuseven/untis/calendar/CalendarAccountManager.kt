@@ -10,9 +10,15 @@ import com.sapuseven.untis.data.database.entities.UserDao
 import com.sapuseven.untis.data.repository.UserSettingsRepository
 import com.sapuseven.untis.data.settings.model.CalendarSyncInterval
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,9 +30,12 @@ class CalendarAccountManager @Inject constructor(
 	private val userSettingsRepository: UserSettingsRepository,
 ) {
 	private val writer = CalendarContractWriter(context)
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+	private val pendingSyncs = ConcurrentHashMap<Long, Job>()
 
 	companion object {
 		private const val TAG = "CalendarAccountManager"
+		private const val SYNC_DEBOUNCE_MS = 10_000L
 	}
 
 	fun getProfileId(account: Account): Long? = writer.getProfileId(account)
@@ -61,6 +70,14 @@ class CalendarAccountManager @Inject constructor(
 				CalendarContractWriter.AUTHORITY,
 				Bundle()
 			)
+		}
+	}
+
+	fun requestSyncDebounced(userId: Long) {
+		pendingSyncs[userId]?.cancel()
+		pendingSyncs[userId] = scope.launch {
+			delay(SYNC_DEBOUNCE_MS)
+			requestSync(userId)
 		}
 	}
 
