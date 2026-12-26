@@ -140,22 +140,6 @@ class CalendarEventMapperTest {
 	}
 
 	@Test
-	fun description_cancelled_hasStatus() {
-		val period = createPeriod(states = listOf(PeriodState.CANCELLED))
-		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
-
-		assertThat(events[0].description.contains("Cancelled"), `is`(true))
-	}
-
-	@Test
-	fun description_exam_hasStatus() {
-		val period = createPeriod(states = listOf(PeriodState.EXAM))
-		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")
-
-		assertThat(events[0].description.contains("Exam"), `is`(true))
-	}
-
-	@Test
 	fun description_containsInfoText() {
 		val period = createPeriod(info = "Room change")
 		val events = mapper.mapPeriodsToEvents(listOf(period), 1L, "cal1")

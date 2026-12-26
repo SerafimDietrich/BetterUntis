@@ -122,11 +122,6 @@ class CalendarEventMapper(
 			lines.add(context.getString(R.string.calendar_sync_event_class, classLong))
 		}
 
-		when {
-			periodItem.isCancelled() -> lines.add(context.getString(R.string.calendar_sync_event_status_cancelled))
-			periodItem.isExam() -> lines.add(context.getString(R.string.calendar_sync_event_status_exam))
-		}
-
 		period.text.lesson.takeIf { it.isNotBlank() }?.let {
 			lines.add(context.getString(R.string.calendar_sync_event_lesson, it))
 		}
@@ -149,18 +144,6 @@ class CalendarEventMapper(
 					)
 				)
 			)
-		}
-
-		period.exam?.let { exam ->
-			lines.add(
-				context.getString(
-					R.string.calendar_sync_event_exam,
-					exam.name ?: context.getString(R.string.all_exam)
-				)
-			)
-			exam.text?.takeIf { it.isNotBlank() }?.let {
-				lines.add(context.getString(R.string.calendar_sync_event_info, it))
-			}
 		}
 
 		if (period.isOnlinePeriod == true) {

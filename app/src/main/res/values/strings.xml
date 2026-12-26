@@ -454,9 +454,6 @@
     <string name="calendar_sync_event_substitution">Substitution: %1$s</string>
     <string name="calendar_sync_event_info">Info: %1$s</string>
     <string name="calendar_sync_event_homework">Homework: %1$s</string>
-    <string name="calendar_sync_event_exam">Exam: %1$s</string>
-    <string name="calendar_sync_event_status_cancelled">Cancelled</string>
-    <string name="calendar_sync_event_status_exam">Exam</string>
     <string name="calendar_sync_notification_title">Calendar sync failed</string>
     <string name="calendar_sync_notification_text">Calendar sync for %1$s failed. Will retry automatically.</string>
     <string name="calendar_sync_holidays_calendar">Holidays</string>
