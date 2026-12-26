@@ -6,9 +6,9 @@ import com.sapuseven.untis.data.database.entities.RoomEntity
 import com.sapuseven.untis.data.database.entities.SubjectEntity
 import com.sapuseven.untis.data.database.entities.TeacherEntity
 import com.sapuseven.untis.data.database.entities.User
-import com.sapuseven.untis.data.database.entities.UserData
 import com.sapuseven.untis.data.database.entities.UserWithData
-import com.sapuseven.untis.api.model.untis.masterdata.timegrid.TimeGrid
+import com.sapuseven.untis.api.model.untis.UserData
+import com.sapuseven.untis.api.model.untis.masterdata.TimeGrid
 import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Before
