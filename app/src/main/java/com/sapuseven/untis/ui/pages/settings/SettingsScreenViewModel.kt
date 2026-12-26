@@ -7,7 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sapuseven.untis.data.model.github.GitHubApi.URL_GITHUB_REPOSITORY_API
 import com.sapuseven.untis.data.model.github.GitHubUser
-import com.sapuseven.untis.calendar.CalendarSyncManager
+import com.sapuseven.untis.calendar.CalendarAccountManager
 import com.sapuseven.untis.data.repository.GlobalSettingsRepository
 import com.sapuseven.untis.data.repository.MasterDataRepository
 import com.sapuseven.untis.data.repository.UserRepository
@@ -35,7 +35,7 @@ class SettingsScreenViewModel @AssistedInject constructor(
 	internal val autoMuteService: AutoMuteService,
 	internal val savedStateHandle: SavedStateHandle,
 	internal val masterDataRepository: MasterDataRepository,
-	private val calendarSyncManager: CalendarSyncManager,
+	private val calendarAccountManager: CalendarAccountManager,
 	@Named("json") private val httpClient: HttpClient,
 	@Assisted val colorScheme: ColorScheme,
 ) : ViewModel() {
@@ -76,7 +76,7 @@ class SettingsScreenViewModel @AssistedInject constructor(
 	fun onCalendarSyncSettingsChanged() {
 		currentUserId()?.let { userId ->
 			viewModelScope.launch {
-				calendarSyncManager.onSettingsChanged(userId)
+				calendarAccountManager.onSettingsChanged(userId)
 			}
 		}
 	}

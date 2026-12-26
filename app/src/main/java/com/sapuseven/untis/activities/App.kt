@@ -8,7 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.sapuseven.untis.helpers.analytics.initSentry
 import com.sapuseven.untis.data.repository.GlobalSettingsRepository
-import com.sapuseven.untis.calendar.CalendarSyncManager
+import com.sapuseven.untis.calendar.CalendarAccountManager
 import com.sapuseven.untis.calendar.ProfileDeletionNotifier
 import com.sapuseven.untis.calendar.TimetableUpdateNotifier
 import com.sapuseven.untis.workers.DailyWorker
@@ -33,7 +33,7 @@ class App : Application(), Configuration.Provider {
 
 	@Inject lateinit var profileDeletionNotifier: ProfileDeletionNotifier;
 
-	@Inject lateinit var calendarSyncManager: CalendarSyncManager;
+	@Inject lateinit var calendarAccountManager: CalendarAccountManager;
 
 	private val ioScope: CoroutineScope = CoroutineScope(Dispatchers.IO + Job())
 
@@ -53,11 +53,11 @@ class App : Application(), Configuration.Provider {
 		// When timetable data is fetched from the server, immediately push
 		// the changes to the calendar provider.
 		timetableUpdateNotifier.register { user ->
-			calendarSyncManager.requestSync(user.id)
+			calendarAccountManager.requestSync(user.id)
 		}
 
 		profileDeletionNotifier.register { userId ->
-			calendarSyncManager.deleteAccountForProfile(userId)
+			calendarAccountManager.deleteAccountForProfile(userId)
 		}
 
 		GlobalScope.launch {
