@@ -32,7 +32,10 @@ class EventsCache<T>(
 	fun contains(key: LocalDate): Boolean = get(key) != null
 
 	@Synchronized
-	fun asMap(): Map<LocalDate, T> = map.mapValues { it.value.first }
+	fun asMap(): Map<LocalDate, T> {
+		val now = clock()
+		return map.filter { now - it.value.second <= ttlMillis }.mapValues { it.value.first }
+	}
 
 	@Synchronized
 	fun clear() = map.clear()
