@@ -231,8 +231,8 @@ class TimetableViewModel @Inject constructor(
 	}
 
 	private fun loadNeighborsInBackground(pageOffset: Int) {
-		viewModelScope.launch {
-			listOf(pageOffset - 1, pageOffset + 1).forEach { neighborPage ->
+		listOf(pageOffset - 1, pageOffset + 1).forEach { neighborPage ->
+			viewModelScope.launch(Dispatchers.IO) {
 				val neighborStartDate = startDateForPageIndex(neighborPage.toLong())
 				if (!_events.value.containsKey(neighborStartDate)) {
 					loadEvents(neighborStartDate, FromCache.CACHED_THEN_LOAD)
