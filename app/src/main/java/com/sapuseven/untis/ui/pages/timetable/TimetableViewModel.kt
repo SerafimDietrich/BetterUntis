@@ -178,7 +178,7 @@ class TimetableViewModel @Inject constructor(
 				)
 				_weekViewScale.value = userSettings.timetableZoomLevel
 				_weekViewZoomEnabled.value = userSettings.timetableZoomEnabled
-				_weekViewNumDays.value = if (userSettings.weekCustomLength == 7.0f) 7 else 5
+				_weekViewNumDays.value = userSettings.weekDisplayLength.coerceIn(1, 7)
 			}
 		}
 

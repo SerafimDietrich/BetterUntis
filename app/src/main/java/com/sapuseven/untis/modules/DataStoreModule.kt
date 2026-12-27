@@ -84,7 +84,7 @@ private class OldPreferenceDataStoreMigration(val context: Context) : DataMigrat
 							"fling_enable" -> userSettings.flingEnable = value as Boolean
 							"week_snap_to_days" -> userSettings.weekSnapToDays = value as Boolean
 							"week_custom_range" -> userSettings.weekCustomRangeList.addAll((value as Set<*>).map { it.toString() })
-							"week_custom_display_length" -> userSettings.weekCustomLength = value as Float
+							"week_custom_display_length" -> userSettings.weekDisplayLength = (value as Float).toInt().coerceIn(1, 7)
 							"automute_enable" -> userSettings.automuteEnable = value as Boolean
 							"automute_cancelled_lessons" -> userSettings.automuteCancelledLessons = value as Boolean
 							"automute_minimum_break_length" -> userSettings.automuteMinimumBreakLength = value as Float

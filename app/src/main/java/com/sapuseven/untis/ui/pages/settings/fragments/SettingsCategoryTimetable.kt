@@ -136,10 +136,16 @@ fun SettingsCategoryTimetable(viewModel: SettingsScreenViewModel) {
 		NumericInputPreference(
 			title = { Text(stringResource(R.string.preference_week_display_length)) },
 			summary = { Text(stringResource(R.string.preference_week_display_length_summary)) },
+			leadingContent = {
+				Icon(
+					painter = painterResource(id = R.drawable.settings_timetable_range),
+					contentDescription = null
+				)
+			},
 			unit = "days",
 			settingsRepository = viewModel.userSettingsRepository,
-			value = { if (it.weekCustomLength == 7.0f) 7 else 5 },
-			onValueChange = { weekCustomLength = if (it >= 7) 7.0f else 5.0f }
+			value = { it.weekDisplayLength.coerceIn(1, 7) },
+			onValueChange = { weekDisplayLength = it.coerceIn(1, 7) }
 		)
 
 		SwitchPreference(

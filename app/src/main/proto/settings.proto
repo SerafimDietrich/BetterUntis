@@ -49,7 +49,7 @@ message UserSettings {
   bool flingEnable = 2;
   bool weekSnapToDays = 3;
   repeated string weekCustomRange = 4;
-  float weekCustomLength = 5;
+  int32 weekDisplayLength = 5 [default = 5];
   bool automuteEnable = 6;
   bool automuteCancelledLessons = 7 [default = true];
   bool automuteAllowPriority = 56;
