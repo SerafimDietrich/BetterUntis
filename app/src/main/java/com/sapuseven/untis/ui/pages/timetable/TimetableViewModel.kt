@@ -95,6 +95,7 @@ class TimetableViewModel @Inject constructor(
 	private val _hourList = MutableStateFlow<List<WeekViewHour>>(emptyList())
 	val hourList: StateFlow<List<WeekViewHour>> = _hourList
 
+	private val _eventsCache = EventsCache<List<Event<PeriodItem>>>()
 	private val _events = MutableStateFlow<Map<LocalDate, List<Event<PeriodItem>>>>(emptyMap())
 	val events: StateFlow<Map<LocalDate, List<Event<PeriodItem>>>> = _events
 
@@ -213,19 +214,18 @@ class TimetableViewModel @Inject constructor(
 		currentPage = pageOffset
 		viewModelScope.launch {
 			val targetStartDate = startDateForPageIndex(pageOffset.toLong())
-			
-			// If target page events are already cached, skip loading entirely
-			if (_events.value.containsKey(targetStartDate)) {
+
+			if (_eventsCache.contains(targetStartDate)) {
 				loadNeighborsInBackground(pageOffset)
 				return@launch
 			}
-			
+
 			loading = true
 			loadEvents(targetStartDate, FromCache.CACHED_THEN_LOAD)
 				.catch(loadingExceptionHandler)
 				.collectEvents(targetStartDate, true)
 			loading = false
-			
+
 			loadNeighborsInBackground(pageOffset)
 		}
 	}
@@ -234,7 +234,7 @@ class TimetableViewModel @Inject constructor(
 		listOf(pageOffset - 1, pageOffset + 1).forEach { neighborPage ->
 			viewModelScope.launch(Dispatchers.IO) {
 				val neighborStartDate = startDateForPageIndex(neighborPage.toLong())
-				if (!_events.value.containsKey(neighborStartDate)) {
+				if (!_eventsCache.contains(neighborStartDate)) {
 					loadEvents(neighborStartDate, FromCache.CACHED_THEN_LOAD)
 						.catch(loadingExceptionHandler)
 						.collectEvents(neighborStartDate, false)
@@ -278,17 +278,8 @@ class TimetableViewModel @Inject constructor(
 	}
 
 	private fun emitEvents(events: Map<LocalDate, List<Event<PeriodItem>>>) {
-		_events.update { current ->
-			val newEvents = current.toMutableMap()
-			events.forEach { (date, events) ->
-				newEvents[date] = events
-			}
-			while (newEvents.size > MAX_CACHED_PAGES) {
-				val oldestKey = newEvents.keys.minOrNull() ?: break
-				newEvents.remove(oldestKey)
-			}
-			newEvents.toMap()
-		}
+		events.forEach { (date, eventList) -> _eventsCache.put(date, eventList) }
+		_events.value = _eventsCache.asMap()
 	}
 
 	private fun groupEventsByDate(events: List<Event<PeriodItem>>): Map<LocalDate, List<Event<PeriodItem>>> {
@@ -360,9 +351,5 @@ class TimetableViewModel @Inject constructor(
 		emitEvents(mapOf(startDate to events))
 		if (updateLastRefresh)
 			_lastRefresh.emit(refreshTimestamp)
-	}
-
-	private companion object {
-		const val MAX_CACHED_PAGES = 10
 	}
 }
