@@ -41,8 +41,6 @@ import com.sapuseven.untis.ui.weekview.startDateForPageIndex
 import crocodile8.universal_cache.CachedSourceResult
 import crocodile8.universal_cache.FromCache
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -214,22 +212,34 @@ class TimetableViewModel @Inject constructor(
 	fun onPageChange(pageOffset: Int = currentPage) {
 		currentPage = pageOffset
 		viewModelScope.launch {
+			val targetStartDate = startDateForPageIndex(pageOffset.toLong())
+			
+			// If target page events are already cached, skip loading entirely
+			if (_events.value.containsKey(targetStartDate)) {
+				loadNeighborsInBackground(pageOffset)
+				return@launch
+			}
+			
 			loading = true
-			((pageOffset - 1)..(pageOffset + 1)).map { targetPage ->
-				async {
-					val startDate = startDateForPageIndex(targetPage.toLong())
-					loadEvents(
-						startDate,
-						// Note: Right now this is a workaround to show the "last refresh" text when changing pages,
-						//  since it isn't stored after emitting the events.
-						//  For that reason the cache is queried more often than necessary.
-						if (_events.value.contains(startDate)) FromCache.ONLY else FromCache.CACHED_THEN_LOAD
-					)
-						.catch(loadingExceptionHandler)
-						.collectEvents(startDate, targetPage == pageOffset)
-				}
-			}.awaitAll()
+			loadEvents(targetStartDate, FromCache.CACHED_THEN_LOAD)
+				.catch(loadingExceptionHandler)
+				.collectEvents(targetStartDate, true)
 			loading = false
+			
+			loadNeighborsInBackground(pageOffset)
+		}
+	}
+
+	private fun loadNeighborsInBackground(pageOffset: Int) {
+		viewModelScope.launch {
+			listOf(pageOffset - 1, pageOffset + 1).forEach { neighborPage ->
+				val neighborStartDate = startDateForPageIndex(neighborPage.toLong())
+				if (!_events.value.containsKey(neighborStartDate)) {
+					loadEvents(neighborStartDate, FromCache.CACHED_THEN_LOAD)
+						.catch(loadingExceptionHandler)
+						.collectEvents(neighborStartDate, false)
+				}
+			}
 		}
 	}
 
