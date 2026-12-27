@@ -7,23 +7,21 @@ class EventsCache<T>(
 	private val ttlMillis: Long = 5 * 60 * 1000L,
 	private val clock: () -> Long = System::currentTimeMillis,
 ) {
-	private data class Entry(val value: T, val timestamp: Long)
-
-	private val map = LinkedHashMap<LocalDate, Entry<T>>(16, 0.75f, true)
+	private val map = LinkedHashMap<LocalDate, Pair<T, Long>>(16, 0.75f, true)
 
 	@Synchronized
 	fun get(key: LocalDate): T? {
 		val entry = map[key] ?: return null
-		if (clock() - entry.timestamp > ttlMillis) {
+		if (clock() - entry.second > ttlMillis) {
 			map.remove(key)
 			return null
 		}
-		return entry.value
+		return entry.first
 	}
 
 	@Synchronized
 	fun put(key: LocalDate, value: T) {
-		map.put(key, Entry(value, clock()))
+		map.put(key, value to clock())
 		while (map.size > maxSize) {
 			val eldest = map.keys.first()
 			map.remove(eldest)
@@ -34,7 +32,7 @@ class EventsCache<T>(
 	fun contains(key: LocalDate): Boolean = get(key) != null
 
 	@Synchronized
-	fun asMap(): Map<LocalDate, T> = map.mapValues { it.value.value }
+	fun asMap(): Map<LocalDate, T> = map.mapValues { it.value.first }
 
 	@Synchronized
 	fun clear() = map.clear()
