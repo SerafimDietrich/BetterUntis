@@ -43,6 +43,7 @@ import crocodile8.universal_cache.FromCache
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -210,9 +211,13 @@ class TimetableViewModel @Inject constructor(
 		profileManagementDialog = true
 	}
 
+	private var pageChangeJob: Job? = null
+
 	fun onPageChange(pageOffset: Int = currentPage) {
 		currentPage = pageOffset
-		viewModelScope.launch {
+		pageChangeJob?.cancel()
+		pageChangeJob = viewModelScope.launch {
+			delay(PAGE_CHANGE_DEBOUNCE_MS)
 			val targetStartDate = startDateForPageIndex(pageOffset.toLong())
 
 			if (_eventsCache.contains(targetStartDate)) {
@@ -355,5 +360,9 @@ class TimetableViewModel @Inject constructor(
 		emitEvents(mapOf(startDate to events))
 		if (updateLastRefresh)
 			_lastRefresh.emit(refreshTimestamp)
+	}
+
+	private companion object {
+		const val PAGE_CHANGE_DEBOUNCE_MS = 150L
 	}
 }
