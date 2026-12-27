@@ -7,9 +7,9 @@ class EventsCache<T>(
 	private val ttlMillis: Long = 5 * 60 * 1000L,
 	private val clock: () -> Long = System::currentTimeMillis,
 ) {
-	private data class Entry<T>(val value: T, val timestamp: Long)
+	private data class Entry(val value: T, val timestamp: Long)
 
-	private val map = LinkedHashMap<LocalDate, Entry<T>>(accessOrder = true)
+	private val map = LinkedHashMap<LocalDate, Entry<T>>(16, 0.75f, true)
 
 	@Synchronized
 	fun get(key: LocalDate): T? {
