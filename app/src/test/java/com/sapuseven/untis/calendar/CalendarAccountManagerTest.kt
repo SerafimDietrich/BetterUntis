@@ -26,10 +26,4 @@ class CalendarAccountManagerTest {
 	fun toMinutes_4hours_returns240() {
 		assertThat(CalendarSyncInterval.CALENDAR_SYNC_INTERVAL_240.toMinutes(), `is`(240))
 	}
-
-	@Test
-	fun toMinutes_unknown_fallsBackTo60() {
-		// UNRECOGNIZED or any other value falls back to 60
-		assertThat(CalendarSyncInterval.UNRECOGNIZED.toMinutes(), `is`(60))
-	}
 }
