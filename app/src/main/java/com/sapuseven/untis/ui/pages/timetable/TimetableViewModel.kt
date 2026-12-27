@@ -278,10 +278,14 @@ class TimetableViewModel @Inject constructor(
 	}
 
 	private fun emitEvents(events: Map<LocalDate, List<Event<PeriodItem>>>) {
-		_events.update {
-			val newEvents = it.toMutableMap()
+		_events.update { current ->
+			val newEvents = current.toMutableMap()
 			events.forEach { (date, events) ->
 				newEvents[date] = events
+			}
+			while (newEvents.size > MAX_CACHED_PAGES) {
+				val oldestKey = newEvents.keys.minOrNull() ?: break
+				newEvents.remove(oldestKey)
 			}
 			newEvents.toMap()
 		}
@@ -356,5 +360,9 @@ class TimetableViewModel @Inject constructor(
 		emitEvents(mapOf(startDate to events))
 		if (updateLastRefresh)
 			_lastRefresh.emit(refreshTimestamp)
+	}
+
+	private companion object {
+		const val MAX_CACHED_PAGES = 10
 	}
 }
