@@ -30,7 +30,7 @@ class CalendarAccountManager @Inject constructor(
 	private val userSettingsRepository: UserSettingsRepository,
 ) {
 	private val writer = CalendarContractWriter(context)
-	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 	private val pendingSyncs = ConcurrentHashMap<Long, Job>()
 
 	companion object {

@@ -17,6 +17,7 @@ import com.sapuseven.untis.mappers.PeriodMerger
 import com.sapuseven.untis.ui.preferences.toPeriodElement
 import crocodile8.universal_cache.FromCache
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -68,7 +69,7 @@ class CalendarProfileSyncer @Inject constructor(
 
 		supervisorScope {
 			desiredCalendars.map { desired ->
-				async {
+				async(Dispatchers.IO) {
 					val calendar = ensureCalendar(provider, account, desired, calendarsByKey) ?: return@async
 					when (desired.type) {
 						CalendarType.HOLIDAYS -> syncHolidays(
