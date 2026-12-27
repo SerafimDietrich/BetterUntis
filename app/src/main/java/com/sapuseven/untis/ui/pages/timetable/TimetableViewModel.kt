@@ -221,9 +221,11 @@ class TimetableViewModel @Inject constructor(
 			}
 
 			loading = true
-			loadEvents(targetStartDate, FromCache.CACHED_THEN_LOAD)
-				.catch(loadingExceptionHandler)
-				.collectEvents(targetStartDate, true)
+			withContext(Dispatchers.IO) {
+				loadEvents(targetStartDate, FromCache.CACHED_THEN_LOAD)
+					.catch(loadingExceptionHandler)
+					.collectEvents(targetStartDate, true)
+			}
 			loading = false
 
 			loadNeighborsInBackground(pageOffset)
@@ -245,9 +247,11 @@ class TimetableViewModel @Inject constructor(
 
 	suspend fun onPageReload(pageOffset: Int) {
 		val startDate = startDateForPageIndex(pageOffset.toLong())
-		loadEvents(startDate, FromCache.NEVER)
-			.catch(loadingExceptionHandler)
-			.collectEvents(startDate)
+		withContext(Dispatchers.IO) {
+			loadEvents(startDate, FromCache.NEVER)
+				.catch(loadingExceptionHandler)
+				.collectEvents(startDate)
+		}
 	}
 
 	fun onItemClick(itemsWithIndex: Pair<List<Event<PeriodItem>>, Int>) {
