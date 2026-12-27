@@ -252,7 +252,6 @@ dependencies {
 	testImplementation(libs.mockito)
 	testImplementation(libs.hamcrest)
 	testImplementation(libs.hamcrest.library)
-	testImplementation(libs.kotlinx.coroutines.test)
 
 	androidTestImplementation(libs.androidx.test)
 	androidTestImplementation(libs.androidx.test.runner)

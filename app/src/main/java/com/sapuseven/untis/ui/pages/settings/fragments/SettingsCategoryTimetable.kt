@@ -133,6 +133,15 @@ fun SettingsCategoryTimetable(viewModel: SettingsScreenViewModel) {
 			onValueChange = { timetableRange = it }
 		)
 
+		NumericInputPreference(
+			title = { Text(stringResource(R.string.preference_week_display_length)) },
+			summary = { Text(stringResource(R.string.preference_week_display_length_summary)) },
+			unit = "days",
+			settingsRepository = viewModel.userSettingsRepository,
+			value = { if (it.weekCustomLength == 7.0f) 7 else 5 },
+			onValueChange = { weekCustomLength = if (it >= 7) 7.0f else 5.0f }
+		)
+
 		SwitchPreference(
 			title = { Text(stringResource(R.string.preference_timetable_range_index_reset)) },
 			summary = { Text(stringResource(R.string.preference_timetable_range_index_reset_desc)) },

@@ -586,6 +586,7 @@ fun <T> WeekViewCompose(
 	holidays: List<Holiday>,
 	loading: Boolean? = false,
 	weekLogicService: WeekLogicService,
+	numDays: Int = 5,
 	onPageChange: suspend (pageIndex: Int) -> Unit,
 	onReload: suspend (pageIndex: Int) -> Unit,
 	onItemClick: (Pair<List<Event<T>>, Int>) -> Unit,
@@ -623,7 +624,6 @@ fun <T> WeekViewCompose(
 
 	val startPage = Int.MAX_VALUE / 2
 	val pagerState = rememberPagerState(initialPage = startPage) { Int.MAX_VALUE }
-	val numDays = 5
 
 	val currentOnPageChange by rememberUpdatedState(onPageChange)
 
@@ -831,7 +831,7 @@ fun <T> WeekViewCompose(
 			datePickerDialogLastSelection = it
 
 			scope.launch {
-				val targetPage = (startPage + pageIndexForDate(date = it, weekLength = weekLogicService.weekLength)).toInt()
+				val targetPage = (startPage + pageIndexForDate(date = it, weekLength = numDays)).toInt()
 				pagerState.animateScrollToPage(targetPage)
 			}
 		}

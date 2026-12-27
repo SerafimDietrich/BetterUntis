@@ -83,6 +83,7 @@ fun Timetable(
 	val weekViewColorScheme by viewModel.weekViewColorScheme.collectAsStateWithLifecycle()
 	val weekViewScale by viewModel.weekViewScale.collectAsStateWithLifecycle()
 	val weekViewZoomEnabled by viewModel.weekViewZoomEnabled.collectAsStateWithLifecycle()
+	val weekViewNumDays by viewModel.weekViewNumDays.collectAsStateWithLifecycle()
 	val weekViewEventStyle by viewModel.weekViewEventStyle.collectAsStateWithLifecycle()
 
 	DisposableEffect(LocalLifecycleOwner.current) {
@@ -172,6 +173,7 @@ fun Timetable(
 							holidays = holidays,
 							loading = if (viewModel.loading) true else null,
 							weekLogicService = viewModel.weekLogicService,
+							numDays = weekViewNumDays,
 							onPageChange = { pageOffset ->
 								viewModel.onPageChange(pageOffset)
 							},

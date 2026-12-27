@@ -113,6 +113,9 @@ class TimetableViewModel @Inject constructor(
 	private val _weekViewZoomEnabled = MutableStateFlow(true)
 	val weekViewZoomEnabled: StateFlow<Boolean> = _weekViewZoomEnabled
 
+	private val _weekViewNumDays = MutableStateFlow(5)
+	val weekViewNumDays: StateFlow<Int> = _weekViewNumDays
+
 	private val _weekViewEventStyle = MutableStateFlow(WeekViewEventStyle.default())
 	val weekViewEventStyle: StateFlow<WeekViewEventStyle> = _weekViewEventStyle
 
@@ -175,6 +178,7 @@ class TimetableViewModel @Inject constructor(
 				)
 				_weekViewScale.value = userSettings.timetableZoomLevel
 				_weekViewZoomEnabled.value = userSettings.timetableZoomEnabled
+				_weekViewNumDays.value = if (userSettings.weekCustomLength == 7.0f) 7 else 5
 			}
 		}
 
